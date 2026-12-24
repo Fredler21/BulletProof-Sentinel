@@ -53,7 +53,7 @@ export function CreateProjectForm(): React.ReactElement {
   }
 
   return (
-    <div className="rounded-xl border border-sentinel-border bg-sentinel-panel p-5">
+    <div className="surface p-5">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-sentinel-muted">
         Create Project
       </h2>

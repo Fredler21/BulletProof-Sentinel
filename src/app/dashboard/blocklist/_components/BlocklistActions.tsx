@@ -42,7 +42,7 @@ export function BlocklistActions(): React.ReactElement {
   return (
     <form
       onSubmit={onSubmit}
-      className="grid grid-cols-1 gap-3 rounded-xl border border-sentinel-border bg-sentinel-panel p-4 md:grid-cols-[1fr_2fr_auto_auto]"
+      className="grid grid-cols-1 gap-3 surface p-4 md:grid-cols-[1fr_2fr_auto_auto]"
     >
       <input
         required

@@ -59,7 +59,7 @@ export default async function ScanDetailPage({
             {scan.findings.map((f) => (
               <li
                 key={f.id}
-                className="rounded-xl border border-sentinel-border bg-sentinel-panel p-4"
+                className="surface p-4"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
@@ -90,7 +90,7 @@ export default async function ScanDetailPage({
         <h2 className="text-sm font-medium uppercase tracking-wide text-sentinel-muted">
           Response Headers
         </h2>
-        <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
+        <div className="overflow-x-auto surface">
           <table className="w-full text-left text-xs">
             <tbody className="divide-y divide-sentinel-border/60 font-mono">
               {Object.entries(scan.responseHeaders).map(([k, v]) => (

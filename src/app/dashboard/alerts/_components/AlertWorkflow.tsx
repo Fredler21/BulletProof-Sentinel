@@ -25,7 +25,7 @@ export function AlertWorkflow({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sentinel-border bg-sentinel-panel p-4">
+    <div className="flex flex-wrap items-center gap-3 surface p-4">
       <div className="flex items-center gap-2">
         <span className="text-xs uppercase tracking-wide text-sentinel-muted">
           Status

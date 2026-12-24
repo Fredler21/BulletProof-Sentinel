@@ -29,94 +29,109 @@ export default async function EventsPage(): Promise<React.ReactElement> {
   const geo = await getGeoForIps(ips);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">Security Events</h1>
-        <p className="text-sm text-sentinel-muted">
-          Latest events captured across your monitored systems. Click a project
-          name to drill into its attackers.
+      <div className="page-head">
+        <h1 className="text-headline-md">Events</h1>
+        <p className="mt-1 text-sm">
+          The latest 200 events captured across your decoys and embedded sites. Click an IP to
+          investigate it, or a project to drill into its attackers.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-sentinel-bg/40 text-xs uppercase tracking-wide text-sentinel-muted">
-            <tr>
-              <th className="px-4 py-3">Time</th>
-              <th className="px-4 py-3">Severity</th>
-              <th className="px-4 py-3">Project</th>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Route</th>
-              <th className="px-4 py-3">IP</th>
-              <th className="px-4 py-3">Origin</th>
-              <th className="px-4 py-3">User Agent</th>
-              <th className="px-4 py-3">Message</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-sentinel-border/60">
-            {events.map((e) => {
-              const g = e.ip ? geo.get(e.ip) : null;
-              const pid = (e.metadata?.projectId as string | undefined) ?? null;
-              const project = pid ? projectMap.get(pid) : null;
-              return (
-                <tr key={e.id}>
-                  <td className="px-4 py-2 text-sentinel-muted">
-                    <TimeAgo timestamp={e.createdAt} />
-                  </td>
-                  <td className="px-4 py-2">
-                    <SeverityBadge severity={e.severity} />
-                  </td>
-                  <td className="px-4 py-2 text-xs">
-                    {project ? (
-                      <Link
-                        href={`/dashboard/projects/${project.id}`}
-                        className="text-sentinel-accent hover:underline"
-                      >
-                        {project.name}
-                      </Link>
-                    ) : pid ? (
-                      <span className="text-sentinel-muted">{pid.slice(0, 8)}…</span>
-                    ) : (
-                      <span className="text-sentinel-muted/60">local</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 font-mono text-xs">{e.type}</td>
-                  <td className="px-4 py-2 font-mono text-xs text-sentinel-body">
-                    {e.route ?? "—"}
-                  </td>
-                  <td className="px-4 py-2 font-mono text-xs text-sentinel-body">
-                    {e.ip ?? "—"}
-                  </td>
-                  <td className="px-4 py-2 text-xs text-sentinel-body">
-                    {g ? (
-                      <span>
-                        <span className="mr-1">
-                          {flagFromCountryCode(g.countryCode)}
-                        </span>
-                        {[g.city, g.country].filter(Boolean).join(", ") || "—"}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="max-w-[18rem] truncate px-4 py-2 text-xs text-sentinel-muted">
-                    {e.userAgent ?? "—"}
-                  </td>
-                  <td className="px-4 py-2 text-sentinel-body">{e.message}</td>
+
+      <section className="surface shadow-raised">
+        <header className="card-head">
+          <h2 className="card-title">Latest events</h2>
+          <span className="badge badge-muted">{events.length}</span>
+        </header>
+        <div className="card-body">
+          <div className="table-wrap">
+            <table className="table min-w-[960px]">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Severity</th>
+                  <th>Project</th>
+                  <th>Type</th>
+                  <th>Route</th>
+                  <th>IP</th>
+                  <th>Origin</th>
+                  <th>User agent</th>
+                  <th>Message</th>
                 </tr>
-              );
-            })}
-            {events.length === 0 && (
-              <tr>
-                <td
-                  colSpan={9}
-                  className="px-4 py-6 text-center text-sm text-sentinel-muted"
-                >
-                  No events yet. Trigger a honeypot or sign in to generate one.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {events.map((e) => {
+                  const g = e.ip ? geo.get(e.ip) : null;
+                  const pid = (e.metadata?.projectId as string | undefined) ?? null;
+                  const project = pid ? projectMap.get(pid) : null;
+                  return (
+                    <tr key={e.id}>
+                      <td className="whitespace-nowrap font-mono text-[11px] text-sentinel-muted">
+                        <TimeAgo timestamp={e.createdAt} />
+                      </td>
+                      <td>
+                        <SeverityBadge severity={e.severity} />
+                      </td>
+                      <td className="text-xs">
+                        {project ? (
+                          <Link
+                            href={`/dashboard/projects/${project.id}`}
+                            className="text-sentinel-accent hover:underline"
+                          >
+                            {project.name}
+                          </Link>
+                        ) : pid ? (
+                          <span className="text-sentinel-muted">{pid.slice(0, 8)}…</span>
+                        ) : (
+                          <span className="text-sentinel-faint">local</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap font-mono text-xs">{e.type}</td>
+                      <td className="max-w-[14rem] truncate font-mono text-xs text-sentinel-body">
+                        {e.route ?? ""}
+                      </td>
+                      <td className="font-mono text-xs">
+                        {e.ip ? (
+                          <Link
+                            href={`/dashboard/investigate?ip=${encodeURIComponent(e.ip)}`}
+                            className="text-sentinel-accent hover:underline"
+                          >
+                            {e.ip}
+                          </Link>
+                        ) : (
+                          <span className="text-sentinel-faint">unknown</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap text-xs text-sentinel-body">
+                        {g ? (
+                          <span>
+                            <span className="mr-1">{flagFromCountryCode(g.countryCode)}</span>
+                            {[g.city, g.country].filter(Boolean).join(", ") || ""}
+                          </span>
+                        ) : (
+                          ""
+                        )}
+                      </td>
+                      <td className="max-w-[16rem] truncate text-xs text-sentinel-muted">
+                        {e.userAgent ?? ""}
+                      </td>
+                      <td className="max-w-[24rem] truncate text-[13px] text-sentinel-body">
+                        {e.message}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {events.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="py-6 text-center text-sm text-sentinel-muted">
+                      No events yet. Trigger a honeypot or sign in to generate one.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

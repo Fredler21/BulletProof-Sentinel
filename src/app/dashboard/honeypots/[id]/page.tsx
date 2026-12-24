@@ -115,7 +115,7 @@ export default async function HoneypotDetailPage({
         />
       </div>
 
-      <div className="rounded-xl border border-sentinel-border bg-sentinel-panel">
+      <div className="surface">
         <div className="border-b border-sentinel-border px-5 py-3">
           <h2 className="text-sm font-semibold text-sentinel-fg">
             Attackers caught by this trap
@@ -204,7 +204,7 @@ function Stat({
   value: string;
 }): React.ReactElement {
   return (
-    <div className="rounded-xl border border-sentinel-border bg-sentinel-panel p-4">
+    <div className="surface p-4">
       <div className="text-[10px] uppercase tracking-wide text-sentinel-muted">
         {label}
       </div>

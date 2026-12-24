@@ -18,8 +18,8 @@ export default async function CompliancePage(): Promise<React.ReactElement> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">Compliance</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">Compliance</h1>
         <p className="text-sm text-sentinel-muted">
           Live evaluation of platform controls against SOC 2, ISO 27001, HIPAA,
           and GDPR. <span className="text-sentinel-body">Manual</span> controls
@@ -31,7 +31,7 @@ export default async function CompliancePage(): Promise<React.ReactElement> {
         {summaries.map((s) => (
           <div
             key={s.framework}
-            className="rounded-xl border border-sentinel-border bg-sentinel-panel p-4"
+            className="surface p-4"
           >
             <p className="text-xs uppercase tracking-wide text-sentinel-muted">
               {s.framework}
@@ -49,7 +49,7 @@ export default async function CompliancePage(): Promise<React.ReactElement> {
       {summaries.map((s) => (
         <section
           key={s.framework}
-          className="rounded-xl border border-sentinel-border bg-sentinel-panel"
+          className="surface"
         >
           <header className="border-b border-sentinel-border px-5 py-3">
             <h2 className="text-sm font-medium text-sentinel-fg">{s.framework}</h2>

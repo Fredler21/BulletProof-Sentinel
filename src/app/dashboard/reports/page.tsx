@@ -11,9 +11,9 @@ export default async function ReportsPage(): Promise<React.ReactElement> {
   const reports = await listReports(user.uid, 50);
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="page-head flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-sentinel-fg">AI Incident Reports</h1>
+          <h1 className="text-headline-md">AI Incident Reports</h1>
           <p className="text-sm text-sentinel-muted">
             Generate executive or technical reports from recent activity.
           </p>
@@ -25,7 +25,7 @@ export default async function ReportsPage(): Promise<React.ReactElement> {
         {reports.map((r) => (
           <li
             key={r.id}
-            className="rounded-xl border border-sentinel-border bg-sentinel-panel p-4"
+            className="surface p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

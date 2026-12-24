@@ -11,15 +11,15 @@ export default async function RolesPage(): Promise<React.ReactElement> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">User Roles</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">User Roles</h1>
         <p className="text-sm text-sentinel-muted">
           Role-based access control. Only Super Admins can change roles. You are{" "}
           <span className="text-sentinel-fg">{ROLE_LABEL[me.role]}</span>.
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
+      <div className="overflow-x-auto surface">
         <table className="w-full text-left text-sm">
           <thead className="bg-sentinel-bg/40 text-xs uppercase tracking-wide text-sentinel-muted">
             <tr>

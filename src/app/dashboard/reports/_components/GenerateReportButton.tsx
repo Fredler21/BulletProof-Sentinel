@@ -37,7 +37,7 @@ export function GenerateReportButton(): React.ReactElement {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sentinel-border bg-sentinel-panel p-3">
+    <div className="flex flex-wrap items-center gap-2 surface p-3">
       <select
         value={scope}
         onChange={(e) => setScope(e.target.value as IncidentReportScope)}

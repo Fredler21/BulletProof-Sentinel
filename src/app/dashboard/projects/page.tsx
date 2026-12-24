@@ -23,8 +23,8 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">
+      <div className="page-head">
+        <h1 className="text-headline-md">
           Embeddable Honeypots
         </h1>
         <p className="mt-1 text-sm text-sentinel-muted">
@@ -42,7 +42,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
           Your Projects
         </h2>
         {projects.length === 0 ? (
-          <div className="rounded-xl border border-sentinel-border bg-sentinel-panel p-6 text-sm text-sentinel-muted">
+          <div className="surface p-6 text-sm text-sentinel-muted">
             No projects yet. Create one above to get an API key and an
             embeddable trap URL.
           </div>
@@ -54,7 +54,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
               return (
                 <div
                   key={p.id}
-                  className="rounded-xl border border-sentinel-border bg-sentinel-panel p-5"
+                  className="surface p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>

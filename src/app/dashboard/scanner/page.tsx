@@ -16,8 +16,8 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
   ]);
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">Vulnerability Scanner</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">Vulnerability Scanner</h1>
         <p className="text-sm text-sentinel-muted">
           Add an approved asset, then run a scan to analyze TLS, security headers,
           cookies, CORS, and exposed paths.
@@ -26,7 +26,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
 
       <ScannerActions assets={assets} />
 
-      <section className="rounded-xl border border-sentinel-border bg-sentinel-panel">
+      <section className="surface">
         <header className="border-b border-sentinel-border px-5 py-3">
           <h2 className="text-sm font-medium text-sentinel-fg">Recent Scans</h2>
         </header>

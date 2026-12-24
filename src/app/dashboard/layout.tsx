@@ -4,42 +4,43 @@ import { getSessionUser } from "@/lib/server/session";
 import { ensureRoleForUser, ROLE_LABEL } from "@/lib/server/roles";
 import { LogoutButton } from "@/app/dashboard/_components/LogoutButton";
 import { NavLink } from "@/app/dashboard/_components/NavLink";
-import { Icon, type IconName } from "@/app/dashboard/_components/Icon";
+import { MoreMenu, type NavItem } from "@/app/dashboard/_components/MoreMenu";
+import { Icon } from "@/app/dashboard/_components/Icon";
 import { ThemeToggle } from "@/app/dashboard/_components/ThemeToggle";
 import { getTheme } from "@/lib/server/theme";
 
-const NAV_GROUPS: {
-  label: string;
-  items: { href: string; label: string; icon: IconName }[];
-}[] = [
-  {
-    label: "Operations",
-    items: [
-      { href: "/dashboard", label: "Overview", icon: "overview" },
-      { href: "/dashboard/live", label: "Live console", icon: "live" },
-      { href: "/dashboard/events", label: "Events", icon: "events" },
-      { href: "/dashboard/incidents", label: "Incidents", icon: "incidents" },
-      { href: "/dashboard/alerts", label: "Alerts", icon: "alerts" },
-    ],
-  },
-  {
-    label: "Defense",
-    items: [
-      { href: "/dashboard/scanner", label: "Scanner", icon: "scanner" },
-      { href: "/dashboard/honeypots", label: "Honeypots", icon: "honeypots" },
-      { href: "/dashboard/projects", label: "Embed API", icon: "embed" },
-      { href: "/dashboard/blocklist", label: "Blocklist", icon: "blocklist" },
-    ],
-  },
-  {
-    label: "Intelligence",
-    items: [
-      { href: "/dashboard/copilot", label: "AI copilot", icon: "copilot" },
-      { href: "/dashboard/posture", label: "Posture", icon: "posture" },
-      { href: "/dashboard/compliance", label: "Compliance", icon: "compliance" },
-      { href: "/dashboard/reports", label: "Reports", icon: "reports" },
-    ],
-  },
+/**
+ * Console shell. A deep green band carries the brand, the global search, the
+ * section tabs and (through `.page-head` on each page) the page title. Cards
+ * float over the bottom edge of the band on a grey canvas.
+ */
+const PRIMARY: NavItem[] = [
+  { href: "/dashboard", label: "Overview", icon: "overview" },
+  { href: "/dashboard/alerts", label: "Alerts", icon: "alerts" },
+  { href: "/dashboard/events", label: "Events", icon: "events" },
+  { href: "/dashboard/honeypots", label: "Honeypots", icon: "honeypots" },
+  { href: "/dashboard/tripwires", label: "Tripwires", icon: "tripwire" },
+  { href: "/dashboard/scanner", label: "Scanner", icon: "scanner" },
+  { href: "/dashboard/investigate", label: "Investigate", icon: "investigate" },
+  { href: "/dashboard/live", label: "Live console", icon: "live" },
+];
+
+const MORE: NavItem[] = [
+  { href: "/dashboard/incidents", label: "Incidents", icon: "incidents" },
+  { href: "/dashboard/projects", label: "Embed API", icon: "embed" },
+  { href: "/dashboard/blocklist", label: "Blocklist", icon: "blocklist" },
+  { href: "/dashboard/copilot", label: "AI copilot", icon: "copilot" },
+  { href: "/dashboard/posture", label: "Posture", icon: "posture" },
+  { href: "/dashboard/compliance", label: "Compliance", icon: "compliance" },
+  { href: "/dashboard/reports", label: "Reports", icon: "reports" },
+];
+
+const ADMIN: NavItem[] = [
+  { href: "/dashboard/integrations", label: "Integrations", icon: "integrations" },
+];
+
+const SUPER_ADMIN: NavItem[] = [
+  { href: "/dashboard/roles", label: "User roles", icon: "roles" },
 ];
 
 export default async function DashboardLayout({
@@ -54,111 +55,98 @@ export default async function DashboardLayout({
   const role = await ensureRoleForUser(user);
   const theme = await getTheme();
   const isSuperAdmin = role.role === "super-admin";
+  const isAdmin = isSuperAdmin || role.role === "it-admin";
   const displayName = user.displayName ?? user.email ?? user.uid;
   const initial = displayName.slice(0, 1).toUpperCase();
-  const groups = isSuperAdmin
-    ? [
-        ...NAV_GROUPS,
-        {
-          label: "Admin",
-          items: [{ href: "/dashboard/roles", label: "User roles", icon: "roles" as IconName }],
-        },
-      ]
-    : NAV_GROUPS;
+  const more = [...MORE, ...(isAdmin ? ADMIN : []), ...(isSuperAdmin ? SUPER_ADMIN : [])];
 
   return (
     <div className="min-h-screen bg-sentinel-bg text-sentinel-fg">
-      <div className="flex min-h-screen">
-        {/* Sidebar: 240px, flat, grouped navigation */}
-        <aside className="hidden w-60 shrink-0 border-r border-sentinel-border bg-sentinel-panel md:block">
-          <div className="sticky top-0 flex h-screen flex-col">
-            <Link href="/dashboard" className="flex items-center gap-3 px-5 py-5">
-              <span className="grid h-8 w-8 place-items-center rounded-md bg-sentinel-accent text-sentinel-onAccent">
-                <Icon name="shield" className="h-4.5 w-4.5" strokeWidth={2} />
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-sentinel-panel focus:px-3 focus:py-2 focus:text-sm focus:text-sentinel-fg focus:shadow-raised"
+      >
+        Skip to content
+      </a>
+
+      <header className="band">
+        <div className="mx-auto w-full max-w-console px-4 md:px-6">
+          {/* Brand row */}
+          <div className="flex h-14 items-center gap-2 sm:gap-3">
+            <Link
+              href="/dashboard"
+              className="flex shrink-0 items-center gap-2.5 rounded-md"
+              aria-label="Sentinel overview"
+            >
+              <span className="grid h-8 w-8 place-items-center rounded-md bg-sentinel-onBand/15 ring-1 ring-sentinel-onBand/30">
+                <Icon name="shield" className="h-4 w-4" strokeWidth={2} />
               </span>
-              <span className="leading-tight">
-                <span className="block text-[15px] font-semibold tracking-tight text-sentinel-fg">
-                  Sentinel
-                </span>
-                <span className="block text-[11px] text-sentinel-faint">
-                  Security operations
-                </span>
+              <span className="hidden text-[15px] font-semibold tracking-tight sm:block">
+                Sentinel
               </span>
             </Link>
 
-            <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
-              {groups.map((g) => (
-                <div key={g.label} className="mb-4">
-                  <p className="mb-1 px-3 text-[11px] font-medium text-sentinel-dim">
-                    {g.label}
-                  </p>
-                  <div className="space-y-0.5">
-                    {g.items.map((it) => (
-                      <NavLink key={it.href} href={it.href} label={it.label} icon={it.icon} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </nav>
+            <form
+              action="/dashboard/search"
+              role="search"
+              className="relative min-w-0 flex-1 md:mx-4 md:max-w-xl"
+            >
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-80"
+              />
+              <input
+                name="q"
+                type="search"
+                placeholder="Search an IP, alert or path"
+                aria-label="Search the console"
+                autoComplete="off"
+                className="input-band"
+              />
+            </form>
 
-            <div className="border-t border-sentinel-border p-3">
-              <div className="flex items-center gap-3 px-2 py-1">
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sentinel-accent/15 font-mono text-xs font-semibold text-sentinel-accent">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <ThemeToggle initialDark={theme === "dark"} compact variant="band" />
+              <div className="hidden items-center gap-2 pl-1 md:flex" title={displayName}>
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-sentinel-onBand/20 font-mono text-xs font-semibold">
                   {initial}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-sentinel-fg">{displayName}</p>
-                  <p className="text-[11px] text-sentinel-faint">{ROLE_LABEL[role.role]}</p>
-                </div>
+                </span>
+                <span className="leading-tight">
+                  <span className="block max-w-[160px] truncate text-[12px] font-medium">
+                    {displayName}
+                  </span>
+                  <span className="block text-[11px] opacity-75">{ROLE_LABEL[role.role]}</span>
+                </span>
               </div>
+              <LogoutButton variant="band" />
             </div>
           </div>
-        </aside>
 
-        {/* Main column */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-sentinel-border bg-sentinel-bg/90 backdrop-blur">
-            <div className="flex items-center justify-between px-4 py-3 md:px-6">
-              <Link href="/dashboard" className="flex items-center gap-2 md:hidden">
-                <span className="grid h-7 w-7 place-items-center rounded-md bg-sentinel-accent text-sentinel-onAccent">
-                  <Icon name="shield" className="h-4 w-4" strokeWidth={2} />
-                </span>
-                <span className="text-sm font-semibold text-sentinel-fg">Sentinel</span>
-              </Link>
-              <div className="hidden items-center gap-2 text-[12px] text-sentinel-muted md:flex">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-sev-healthy/60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-sev-healthy" />
-                </span>
-                Monitoring active
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="hidden text-right sm:block">
-                  <p className="text-[12px] font-medium text-sentinel-body">{displayName}</p>
-                  <p className="text-[11px] text-sentinel-faint">{ROLE_LABEL[role.role]}</p>
-                </div>
-                <ThemeToggle initialDark={theme === "dark"} compact />
-                <LogoutButton />
-              </div>
-            </div>
-            {/* Mobile navigation */}
+          {/* Section tabs */}
+          <div className="flex items-center gap-1 pb-2 pt-1">
             <nav
-              className="flex gap-1 overflow-x-auto border-t border-sentinel-border px-3 py-2 md:hidden"
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-none"
               aria-label="Main"
             >
-              {groups.flatMap((g) =>
-                g.items.map((it) => (
-                  <NavLink key={it.href} href={it.href} label={it.label} icon={it.icon} compact />
-                )),
-              )}
+              {PRIMARY.map((it) => (
+                <NavLink key={it.href} href={it.href} label={it.label} icon={it.icon} variant="tab" />
+              ))}
             </nav>
-          </header>
-
-          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6 md:py-8">
-            {children}
-          </main>
+            <MoreMenu items={more} />
+            <span className="ml-2 hidden shrink-0 items-center gap-2 pl-2 text-[12px] opacity-90 lg:flex">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-sentinel-onBand/60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-sentinel-onBand" />
+              </span>
+              Monitoring active
+            </span>
+          </div>
         </div>
-      </div>
+      </header>
+
+      <main id="main" className="mx-auto w-full max-w-console px-4 pb-12 pt-6 md:px-6">
+        {children}
+      </main>
     </div>
   );
 }

@@ -32,8 +32,8 @@ export default async function PosturePage(): Promise<React.ReactElement> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">
+      <div className="page-head">
+        <h1 className="text-headline-md">
           Security Posture Brief
         </h1>
         <p className="text-sm text-sentinel-muted">
@@ -42,7 +42,7 @@ export default async function PosturePage(): Promise<React.ReactElement> {
         </p>
       </div>
 
-      <section className="rounded-xl border border-sentinel-border bg-sentinel-panel p-5">
+      <section className="surface p-5">
         <h2 className="text-sm font-medium uppercase tracking-wide text-sentinel-muted">
           Overall Posture
         </h2>
@@ -54,7 +54,7 @@ export default async function PosturePage(): Promise<React.ReactElement> {
         </ul>
       </section>
 
-      <section className="rounded-xl border border-sentinel-border bg-sentinel-panel p-5">
+      <section className="surface p-5">
         <h2 className="text-sm font-medium uppercase tracking-wide text-sentinel-muted">
           Autonomous Recommendations
         </h2>
@@ -81,7 +81,7 @@ export default async function PosturePage(): Promise<React.ReactElement> {
         </ul>
       </section>
 
-      <section className="rounded-xl border border-sentinel-border bg-sentinel-panel p-5">
+      <section className="surface p-5">
         <h2 className="text-sm font-medium uppercase tracking-wide text-sentinel-muted">
           Predictive Threat Intelligence
         </h2>

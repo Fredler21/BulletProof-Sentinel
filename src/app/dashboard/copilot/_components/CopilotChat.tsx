@@ -62,7 +62,7 @@ export function CopilotChat(): React.ReactElement {
   }
 
   return (
-    <div className="flex h-[calc(100vh-14rem)] flex-col rounded-xl border border-sentinel-border bg-sentinel-panel">
+    <div className="flex h-[calc(100vh-14rem)] flex-col surface">
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5">
         {messages.length === 0 && (
           <div className="space-y-3">

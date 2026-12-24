@@ -114,7 +114,7 @@ export default async function ProjectDetailPage(
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sentinel-border bg-sentinel-panel/60 p-3 text-xs">
+      <div className="flex flex-wrap items-center gap-2 surface/60 p-3 text-xs">
         <span className="font-semibold uppercase tracking-wide text-sentinel-muted">
           Export this project:
         </span>
@@ -145,7 +145,7 @@ export default async function ProjectDetailPage(
       </div>
 
       {attackers.length === 0 ? (
-        <div className="rounded-xl border border-sentinel-border bg-sentinel-panel p-6 text-sm text-sentinel-muted">
+        <div className="surface p-6 text-sm text-sentinel-muted">
           No hits yet. Once your trap URL or beacon receives traffic, attackers
           will appear here grouped by IP.
         </div>
@@ -154,7 +154,7 @@ export default async function ProjectDetailPage(
           <h2 className="text-sm font-semibold uppercase tracking-wide text-sentinel-muted">
             Attackers ({attackers.length})
           </h2>
-          <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
+          <div className="overflow-x-auto surface">
             <table className="w-full text-left text-sm">
               <thead className="bg-sentinel-bg/40 text-xs uppercase tracking-wide text-sentinel-muted">
                 <tr>
@@ -252,7 +252,7 @@ export default async function ProjectDetailPage(
           <h2 className="text-sm font-semibold uppercase tracking-wide text-sentinel-muted">
             Recent events ({events.length})
           </h2>
-          <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
+          <div className="overflow-x-auto surface">
             <table className="w-full text-left text-sm">
               <thead className="bg-sentinel-bg/40 text-xs uppercase tracking-wide text-sentinel-muted">
                 <tr>
@@ -307,7 +307,7 @@ function Stat({
 }): React.ReactElement {
   const accent = tone === "danger" ? "text-sentinel-danger" : "text-sentinel-accent";
   return (
-    <div className="rounded-xl border border-sentinel-border bg-sentinel-panel px-4 py-3">
+    <div className="surface px-4 py-3">
       <p className="text-[10px] uppercase tracking-wide text-sentinel-muted">
         {label}
       </p>

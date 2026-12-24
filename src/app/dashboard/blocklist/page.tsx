@@ -15,8 +15,8 @@ export default async function BlocklistPage(): Promise<React.ReactElement> {
   ]);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">IP Blocklist</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">IP Blocklist</h1>
         <p className="text-sm text-sentinel-muted">
           IPs blocked from honeypot endpoints. Auto-block fires after repeated
           honeypot triggers or failed logins.
@@ -26,13 +26,13 @@ export default async function BlocklistPage(): Promise<React.ReactElement> {
       {canRespond ? (
         <BlocklistActions />
       ) : (
-        <p className="rounded-xl border border-sentinel-border bg-sentinel-panel px-4 py-3 text-xs text-sentinel-muted">
+        <p className="surface px-4 py-3 text-xs text-sentinel-muted">
           Read-only: your role can view the blocklist but cannot add or remove
           blocks. Ask an administrator for responder access.
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
+      <div className="overflow-x-auto surface">
         <table className="w-full text-left text-sm">
           <thead className="bg-sentinel-bg/40 text-xs uppercase tracking-wide text-sentinel-muted">
             <tr>

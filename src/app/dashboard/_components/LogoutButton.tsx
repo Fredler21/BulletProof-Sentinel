@@ -6,7 +6,11 @@ import { signOut } from "firebase/auth";
 import { firebaseAuth } from "@/lib/firebase/client";
 import { Icon } from "@/app/dashboard/_components/Icon";
 
-export function LogoutButton(): React.ReactElement {
+export function LogoutButton({
+  variant = "default",
+}: {
+  variant?: "default" | "band";
+}): React.ReactElement {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function onClick(): Promise<void> {
@@ -20,10 +24,19 @@ export function LogoutButton(): React.ReactElement {
       router.refresh();
     }
   }
+  const onBand = variant === "band";
   return (
-    <button onClick={onClick} disabled={busy} className="btn-ghost text-[12px]">
+    <button
+      onClick={onClick}
+      disabled={busy}
+      aria-label="Sign out"
+      title="Sign out"
+      className={onBand ? "btn-band" : "btn-ghost text-[12px]"}
+    >
       <Icon name="logout" className="h-3.5 w-3.5" />
-      {busy ? "Signing out…" : "Sign out"}
+      <span className={onBand ? "hidden sm:inline" : undefined}>
+        {busy ? "Signing out…" : "Sign out"}
+      </span>
     </button>
   );
 }

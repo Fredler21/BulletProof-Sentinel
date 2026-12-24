@@ -1,10 +1,15 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Design tokens from the Stitch design system "Bulletproof Sentinel AI".
+ * Design tokens for the Sentinel console (Stitch design system
+ * "Bulletproof Sentinel console"). The look follows the classic honeypot
+ * console pattern: a deep green brand band across the top with the search box,
+ * the section tabs and the page title, and white cards floating over its
+ * bottom edge on a cool grey canvas.
+ *
  * Two shifts share one set of class names: Day shift (light, default) and
- * Night shift (dark, toggled with the switch in the top bar). The values live
- * as CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is the
+ * Night shift (dark, toggled with the switch in the band). The values live as
+ * CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is the
  * severity scale; `neon` only drives the Live Console theatre view, which
  * stays dark in both shifts.
  */
@@ -24,6 +29,9 @@ const config: Config = {
           accentHover: "rgb(var(--s-accent-hover) / <alpha-value>)",
           accentMuted: "rgb(var(--s-accent-muted) / <alpha-value>)",
           onAccent: "rgb(var(--s-on-accent) / <alpha-value>)",
+          band: "rgb(var(--s-band) / <alpha-value>)",
+          bandDeep: "rgb(var(--s-band-deep) / <alpha-value>)",
+          onBand: "rgb(var(--s-on-band) / <alpha-value>)",
           danger: "rgb(var(--sev-critical) / <alpha-value>)",
           warn: "rgb(var(--sev-medium) / <alpha-value>)",
           ok: "rgb(var(--sev-healthy) / <alpha-value>)",
@@ -70,18 +78,22 @@ const config: Config = {
         "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "500" }],
         "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "600" }],
       },
+      maxWidth: {
+        console: "1440px",
+      },
       borderRadius: {
-        DEFAULT: "4px",
+        DEFAULT: "6px",
         sm: "4px",
-        md: "6px",
-        lg: "8px",
-        xl: "8px",
-        "2xl": "12px",
+        md: "8px",
+        lg: "10px",
+        xl: "12px",
+        "2xl": "16px",
       },
       boxShadow: {
-        // Flat surfaces: cards carry a 1px border, not a shadow.
-        card: "none",
-        "card-hover": "none",
+        // Cards float: a soft two-layer shadow plus a 1px border.
+        card: "0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.08)",
+        "card-hover": "0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.08)",
+        raised: "0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08)",
         // Neon glows retained for the Live Console theatre view.
         "neon-cyan": "0 0 12px rgba(34,211,238,0.55), 0 0 32px rgba(34,211,238,0.18)",
         "neon-pink": "0 0 12px rgba(255,43,214,0.55), 0 0 32px rgba(255,43,214,0.18)",

@@ -4,51 +4,58 @@
 
 /* ---------- Shifts ----------
    Day shift (light) is the default. Night shift adds `.dark` to <html>.
-   Values are RGB triplets so Tailwind opacity modifiers keep working. */
+   Values are RGB triplets so Tailwind opacity modifiers keep working.
+   The band is the deep green strip across the top of every console page. */
 :root {
   color-scheme: light;
-  --s-bg: 245 247 250;
+  --s-bg: 243 245 247;
   --s-panel: 255 255 255;
-  --s-panel-hover: 241 245 249;
-  --s-border: 226 232 240;
-  --s-border-strong: 203 213 225;
-  --s-accent: 8 145 178;
-  --s-accent-hover: 14 116 144;
-  --s-accent-muted: 165 243 252;
+  --s-panel-hover: 246 248 250;
+  --s-border: 228 232 237;
+  --s-border-strong: 203 211 220;
+  --s-accent: 15 157 99;
+  --s-accent-hover: 11 127 80;
+  --s-accent-muted: 209 243 226;
   --s-on-accent: 255 255 255;
-  --s-fg: 15 23 42;
-  --s-body: 51 65 85;
-  --s-muted: 71 85 105;
-  --s-faint: 100 116 139;
-  --s-dim: 107 114 128;
-  --sev-critical: 220 38 38;
-  --sev-high: 234 88 12;
-  --sev-medium: 217 119 6;
-  --sev-low: 2 132 199;
-  --sev-healthy: 5 150 105;
+  --s-band: 10 138 92;
+  --s-band-deep: 7 110 73;
+  --s-on-band: 255 255 255;
+  --s-fg: 21 32 43;
+  --s-body: 59 71 84;
+  --s-muted: 92 107 122;
+  --s-faint: 133 147 161;
+  --s-dim: 160 172 184;
+  --sev-critical: 229 72 77;
+  --sev-high: 240 112 45;
+  --sev-medium: 217 150 14;
+  --sev-low: 48 127 226;
+  --sev-healthy: 22 163 96;
 }
 
 .dark {
   color-scheme: dark;
-  --s-bg: 10 14 22;
-  --s-panel: 15 22 35;
-  --s-panel-hover: 22 31 48;
-  --s-border: 30 41 59;
-  --s-border-strong: 51 65 85;
-  --s-accent: 34 211 238;
-  --s-accent-hover: 6 182 212;
-  --s-accent-muted: 14 116 144;
-  --s-on-accent: 10 14 22;
-  --s-fg: 248 250 252;
+  --s-bg: 11 16 20;
+  --s-panel: 19 26 32;
+  --s-panel-hover: 26 35 43;
+  --s-border: 34 45 55;
+  --s-border-strong: 58 72 86;
+  --s-accent: 52 211 153;
+  --s-accent-hover: 16 185 129;
+  --s-accent-muted: 6 78 59;
+  --s-on-accent: 11 16 20;
+  --s-band: 12 74 56;
+  --s-band-deep: 8 52 40;
+  --s-on-band: 236 253 245;
+  --s-fg: 241 245 249;
   --s-body: 203 213 225;
   --s-muted: 148 163 184;
   --s-faint: 100 116 139;
   --s-dim: 71 85 105;
-  --sev-critical: 239 68 68;
-  --sev-high: 249 115 22;
-  --sev-medium: 245 158 11;
-  --sev-low: 56 189 248;
-  --sev-healthy: 16 185 129;
+  --sev-critical: 248 113 113;
+  --sev-high: 251 146 60;
+  --sev-medium: 251 191 36;
+  --sev-low: 96 165 250;
+  --sev-healthy: 52 211 153;
 }
 
 html,
@@ -106,17 +113,87 @@ body {
   width: 8px;
   height: 8px;
 }
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- Band ----------
+   The page header lives inside the band. `.page-head` paints the band colour
+   edge to edge behind itself (box-shadow spread, clipped vertically) so the
+   title block can be any height, and the card after it is pulled up to
+   overlap the band bottom. */
+.band {
+  background-color: rgb(var(--s-band));
+  color: rgb(var(--s-on-band));
+}
+.page-head {
+  position: relative;
+  z-index: 0;
+  margin-top: -1.5rem;
+  padding: 1.25rem 0 3.25rem;
+  color: rgb(var(--s-on-band));
+  background-color: rgb(var(--s-band));
+  box-shadow: 0 0 0 100vmax rgb(var(--s-band));
+  clip-path: inset(0 -100vmax);
+}
+.page-head h1 {
+  color: rgb(var(--s-on-band));
+}
+.page-head p {
+  color: rgb(var(--s-on-band) / 0.78);
+}
+.page-head a:not([class*="btn"]) {
+  color: rgb(var(--s-on-band));
+}
+.page-head .btn-secondary {
+  background-color: rgb(var(--s-on-band) / 0.14);
+  border-color: rgb(var(--s-on-band) / 0.28);
+  color: rgb(var(--s-on-band));
+}
+.page-head .btn-secondary:hover {
+  background-color: rgb(var(--s-on-band) / 0.22);
+}
+.page-head .btn-ghost {
+  border-color: rgb(var(--s-on-band) / 0.28);
+  color: rgb(var(--s-on-band));
+}
+.page-head .btn-ghost:hover {
+  background-color: rgb(var(--s-on-band) / 0.14);
+  color: rgb(var(--s-on-band));
+}
+.page-head .badge-muted {
+  background-color: rgb(var(--s-on-band) / 0.14);
+  border-color: rgb(var(--s-on-band) / 0.28);
+  color: rgb(var(--s-on-band));
+}
+.page-head + * {
+  position: relative;
+  z-index: 1;
+  margin-top: -2rem !important;
+}
 
 /* ---------- Components (Stitch design system) ---------- */
 @layer components {
   .surface {
-    @apply rounded-lg border border-sentinel-border bg-sentinel-panel;
+    @apply rounded-xl border border-sentinel-border bg-sentinel-panel shadow-card;
   }
   .surface-hover {
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   }
   .surface-hover:hover {
-    @apply border-sentinel-borderStrong bg-sentinel-panelHover;
+    @apply border-sentinel-borderStrong shadow-card-hover;
+  }
+  .card-head {
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-sentinel-border px-4 py-3 md:px-5;
+  }
+  .card-title {
+    @apply text-title-md text-sentinel-fg;
+  }
+  .card-body {
+    @apply p-4 md:p-5;
   }
 
   .btn-primary,
@@ -137,9 +214,15 @@ body {
   .btn-danger {
     @apply border border-sev-critical/40 bg-sev-critical/15 text-sev-critical hover:bg-sev-critical/25;
   }
+  .btn-band {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-sentinel-onBand/25 bg-sentinel-onBand/10 px-3 py-1.5 text-[12px] font-medium text-sentinel-onBand transition-colors hover:bg-sentinel-onBand/20 disabled:opacity-60;
+  }
 
   .input {
     @apply block w-full rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg outline-none transition-colors placeholder:text-sentinel-faint focus:border-sentinel-accent focus:ring-2 focus:ring-sentinel-accent/20 disabled:opacity-50;
+  }
+  .input-band {
+    @apply block w-full rounded-md border border-sentinel-onBand/20 bg-sentinel-onBand/15 py-2 pl-9 pr-3 text-sm text-sentinel-onBand outline-none transition-colors placeholder:text-sentinel-onBand/70 focus:border-sentinel-onBand focus:bg-sentinel-panel focus:text-sentinel-fg focus:placeholder:text-sentinel-faint;
   }
 
   .badge {
@@ -167,11 +250,51 @@ body {
     @apply border-sentinel-border bg-sentinel-panelHover text-sentinel-muted;
   }
 
+  /* Severity discs: the round badges at the left of alert rows. */
+  .sev-disc {
+    @apply grid h-8 w-8 shrink-0 place-items-center rounded-full text-white;
+  }
+  .sev-disc-critical {
+    @apply bg-sev-critical;
+  }
+  .sev-disc-high {
+    @apply bg-sev-high;
+  }
+  .sev-disc-medium {
+    @apply bg-sev-medium;
+  }
+  .sev-disc-low {
+    @apply bg-sev-low;
+  }
+  .sev-disc-healthy {
+    @apply bg-sev-healthy;
+  }
+
   .kv-label {
     @apply font-mono text-[11px] text-sentinel-faint;
   }
   .kv-value {
     @apply font-mono text-[13px] text-sentinel-fg;
+  }
+
+  /* Dense data tables inside cards. */
+  .table-wrap {
+    @apply -mx-4 overflow-x-auto md:-mx-5;
+  }
+  .table {
+    @apply w-full min-w-[560px] text-left text-sm;
+  }
+  .table thead {
+    @apply text-[11px] text-sentinel-faint;
+  }
+  .table th {
+    @apply border-b border-sentinel-border px-3 py-2 font-medium first:pl-4 last:pr-4 md:first:pl-5 md:last:pr-5;
+  }
+  .table td {
+    @apply px-3 py-2.5 first:pl-4 last:pr-4 md:first:pl-5 md:last:pr-5;
+  }
+  .table tbody tr {
+    @apply border-b border-sentinel-border/60 transition-colors last:border-0 hover:bg-sentinel-panelHover/60;
   }
 }
 

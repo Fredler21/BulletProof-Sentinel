@@ -49,7 +49,7 @@ export default async function ReportDetailPage({
         </p>
       </header>
       <article
-        className="report-body rounded-xl border border-sentinel-border bg-sentinel-panel p-6"
+        className="report-body surface p-6"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </div>

@@ -11,15 +11,15 @@ export default async function IncidentsPage(): Promise<React.ReactElement> {
   const incidents = await correlateRecentIncidents();
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">Threat Incidents</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">Threat Incidents</h1>
         <p className="text-sm text-sentinel-muted">
           Correlated clusters of related security events. Grouped by source IP
           inside a 30-minute rolling window.
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-sentinel-border bg-sentinel-panel">
+      <div className="overflow-x-auto surface">
         <table className="w-full text-left text-sm">
           <thead className="bg-sentinel-bg/40 text-xs uppercase tracking-wide text-sentinel-muted">
             <tr>

@@ -40,7 +40,7 @@ export function NotesThread({
   }
 
   return (
-    <section className="rounded-xl border border-sentinel-border bg-sentinel-panel">
+    <section className="surface">
       <header className="border-b border-sentinel-border px-5 py-3">
         <h2 className="text-sm font-medium text-sentinel-fg">
           Investigation Notes ({notes.length})

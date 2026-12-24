@@ -1,83 +1,123 @@
 import Link from "next/link";
 import { listRecentAlerts } from "@/lib/server/events";
-import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
+import { Icon } from "@/app/dashboard/_components/Icon";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
 import { StatusPill } from "@/app/dashboard/alerts/_components/StatusPill";
-import type { AlertStatus, ThreatSeverity } from "@/lib/types";
+import type { AlertItem, AlertStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const RAIL: Record<ThreatSeverity, string> = {
-  critical: "border-l-sev-critical",
-  high: "border-l-sev-high",
-  medium: "border-l-sev-medium",
-  low: "border-l-sev-low",
-};
-
 export default async function AlertsPage(): Promise<React.ReactElement> {
   const alerts = await listRecentAlerts(100);
-  const open = alerts.filter((a) => (a.status ?? "open") !== "resolved").length;
+  const open = alerts.filter((a) => (a.status ?? "open") !== "resolved");
+  const resolved = alerts.filter((a) => (a.status ?? "open") === "resolved");
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-headline-md text-sentinel-fg">Alerts</h1>
-          <p className="mt-1 text-sm text-sentinel-muted">
-            High and critical events that need a decision. Open one to assign it,
-            add notes, or block the source.
+      <div className="page-head flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-headline-md">Alerts</h1>
+          <p className="mt-1 text-sm">
+            High and critical events that need a decision. Open one to assign it, add notes, or
+            block the source.
           </p>
         </div>
         <span className="badge badge-muted">
-          {open} open of {alerts.length}
+          {open.length} open of {alerts.length}
         </span>
       </div>
 
-      <ul className="surface divide-y divide-sentinel-border">
-        {alerts.map((a) => {
-          const status: AlertStatus = a.status ?? "open";
-          return (
-            <li key={a.id}>
-              <Link
-                href={`/dashboard/alerts/${a.id}`}
-                className={`block border-l-2 px-4 py-3 transition-colors hover:bg-sentinel-panelHover/60 ${RAIL[a.severity]}`}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium text-sentinel-fg">{a.title}</p>
-                    <p className="mt-1 truncate font-mono text-[11px] text-sentinel-faint">
-                      {a.source}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                    {a.assigneeUid && (
-                      <span className="badge badge-muted">
-                        {a.assigneeName ?? a.assigneeUid.slice(0, 8)}
-                      </span>
-                    )}
-                    {(a.notesCount ?? 0) > 0 && (
-                      <span className="badge badge-muted">{a.notesCount} notes</span>
-                    )}
-                    {a.acknowledged && <span className="badge badge-accent">Acknowledged</span>}
-                    <StatusPill status={status} />
-                    <SeverityBadge severity={a.severity} />
-                    <span className="w-14 text-right font-mono text-[11px] text-sentinel-faint">
-                      <TimeAgo timestamp={a.createdAt} />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-        {alerts.length === 0 && (
-          <li className="p-8 text-center">
-            <p className="text-sm text-sentinel-body">No alerts yet.</p>
-            <p className="mt-1 text-xs text-sentinel-muted">
-              Alerts appear here as soon as a high or critical event is recorded.
-            </p>
-          </li>
-        )}
-      </ul>
+      <section className="surface shadow-raised" aria-labelledby="needs-attention">
+        <header className="card-head">
+          <h2 id="needs-attention" className="card-title">
+            Needs attention
+          </h2>
+          <span className="badge badge-muted">{open.length}</span>
+        </header>
+        <AlertList
+          alerts={open}
+          emptyTitle="All quiet"
+          emptyBody="No open alerts. One appears here the moment a high or critical event is recorded."
+        />
+      </section>
+
+      {resolved.length > 0 && (
+        <section className="surface" aria-labelledby="resolved">
+          <header className="card-head">
+            <h2 id="resolved" className="card-title">
+              Resolved
+            </h2>
+            <span className="badge badge-muted">{resolved.length}</span>
+          </header>
+          <AlertList alerts={resolved} emptyTitle="" emptyBody="" />
+        </section>
+      )}
     </div>
+  );
+}
+
+function AlertList({
+  alerts,
+  emptyTitle,
+  emptyBody,
+}: {
+  alerts: AlertItem[];
+  emptyTitle: string;
+  emptyBody: string;
+}): React.ReactElement {
+  if (alerts.length === 0) {
+    return (
+      <div className="flex items-center gap-3 px-4 py-5 md:px-5">
+        <span className="sev-disc sev-disc-healthy">
+          <Icon name="check" className="h-4 w-4" strokeWidth={2.2} />
+        </span>
+        <div>
+          <p className="text-sm font-medium text-sentinel-fg">{emptyTitle}</p>
+          <p className="text-xs text-sentinel-muted">{emptyBody}</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ul className="divide-y divide-sentinel-border">
+      {alerts.map((a) => {
+        const status: AlertStatus = a.status ?? "open";
+        return (
+          <li key={a.id}>
+            <Link
+              href={`/dashboard/alerts/${a.id}`}
+              className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-sentinel-panelHover/60 md:items-center md:px-5"
+            >
+              <span className={`sev-disc sev-disc-${a.severity}`} aria-label={`${a.severity} severity`}>
+                <Icon name="warning" className="h-4 w-4" strokeWidth={2} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-medium text-sentinel-fg">{a.title}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="truncate font-mono text-[11px] text-sentinel-faint">{a.source}</span>
+                  {a.assigneeUid && (
+                    <span className="badge badge-muted">
+                      {a.assigneeName ?? a.assigneeUid.slice(0, 8)}
+                    </span>
+                  )}
+                  {(a.notesCount ?? 0) > 0 && (
+                    <span className="badge badge-muted">{a.notesCount} notes</span>
+                  )}
+                  {a.acknowledged && <span className="badge badge-accent">Acknowledged</span>}
+                  <span className="md:hidden">
+                    <StatusPill status={status} />
+                  </span>
+                </span>
+              </span>
+              <span className="hidden shrink-0 md:block">
+                <StatusPill status={status} />
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-right text-[11px] text-sentinel-faint">
+                <TimeAgo timestamp={a.createdAt} />
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
