@@ -1,0 +1,308 @@
+/**
+ * End-to-end smoke test against a production build, with Firebase replaced by
+ * the in-memory fake (SENTINEL_FAKE_FIREBASE=1). Run `npm run build` first.
+ *
+ *   npm run test:e2e
+ *
+ * It starts `next start` on a free port, exercises the public decoys, the
+ * session/role flow, input validation, the scanner guard rails and sign-out
+ * revocation, then stops the server and exits non-zero on any failure.
+ */
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { once } from "node:events";
+import net from "node:net";
+
+const require = createRequire(import.meta.url);
+const NEXT_BIN = require.resolve("next/dist/bin/next");
+const CRON_SECRET = "e2e-cron-secret";
+
+const failures = [];
+let passed = 0;
+
+function check(name, ok, detail = "") {
+  if (ok) {
+    passed += 1;
+    console.log(`  ok   ${name}`);
+  } else {
+    failures.push(`${name}${detail ? ` (${detail})` : ""}`);
+    console.log(`  FAIL ${name}${detail ? ` (${detail})` : ""}`);
+  }
+}
+
+async function freePort() {
+  const srv = net.createServer();
+  srv.listen(0, "127.0.0.1");
+  await once(srv, "listening");
+  const { port } = srv.address();
+  await new Promise((r) => srv.close(r));
+  return port;
+}
+
+async function waitFor(url, ms = 90_000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    try {
+      const res = await fetch(url, { redirect: "manual" });
+      if (res.status < 500) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`server did not start within ${ms}ms`);
+}
+
+function cookieFrom(res) {
+  const raw = res.headers.get("set-cookie") ?? "";
+  const m = /__sentinel_session=([^;]*)/.exec(raw);
+  return m ? `__sentinel_session=${m[1]}` : null;
+}
+
+async function main() {
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(port), "-H", "127.0.0.1"], {
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      SENTINEL_FAKE_FIREBASE: "1",
+      SENTINEL_ALLOWED_EMAILS: "alice@example.com,bob@example.com",
+      CRON_SECRET,
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let serverLog = "";
+  child.stdout.on("data", (d) => (serverLog += d));
+  child.stderr.on("data", (d) => (serverLog += d));
+
+  const stop = () =>
+    new Promise((resolve) => {
+      if (child.exitCode !== null) return resolve();
+      child.once("exit", resolve);
+      if (process.platform === "win32") {
+        spawn("taskkill", ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore" });
+      } else {
+        child.kill("SIGTERM");
+      }
+      setTimeout(resolve, 5000);
+    });
+
+  try {
+    await waitFor(`${base}/`);
+    const get = (path, init = {}) => fetch(base + path, { redirect: "manual", ...init });
+    const json = async (res) => res.json().catch(() => ({}));
+    const post = (path, body, headers = {}) =>
+      fetch(base + path, {
+        method: "POST",
+        redirect: "manual",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      });
+
+    console.log("\nSecurity headers and CSP");
+    {
+      const home = await get("/");
+      check("landing page renders", home.status === 200, String(home.status));
+      check("X-Content-Type-Options", home.headers.get("x-content-type-options") === "nosniff");
+      check("X-Frame-Options DENY", home.headers.get("x-frame-options") === "DENY");
+      check("Referrer-Policy set", !!home.headers.get("referrer-policy"));
+      check("Permissions-Policy set", !!home.headers.get("permissions-policy"));
+      check("no X-Powered-By", home.headers.get("x-powered-by") === null);
+      const csp = home.headers.get("content-security-policy") ?? "";
+      check("CSP carries a nonce", csp.includes("'nonce-") && csp.includes("frame-ancestors 'none'"), csp.slice(0, 60));
+      const login = await get("/login");
+      check("login page renders", login.status === 200, String(login.status));
+      const loginHtml = await login.text();
+      const cssHref = /href="([^"]+.css)"/.exec(loginHtml)?.[1];
+      const css = cssHref ? await (await get(cssHref)).text() : "";
+      check("app pages ship the Inter and JetBrains Mono webfonts", css.includes("Inter Variable") && css.includes("JetBrains Mono Variable"), cssHref ?? "no stylesheet");
+    }
+
+    console.log("\nHoneypot decoys answer without Firestore");
+    {
+      const env = await get("/.env");
+      const envBody = await env.text();
+      check("/.env is a decoy, not an error page", env.status === 200 && envBody.includes("DATABASE_URL="), String(env.status));
+      check("/.env carries no app CSP", env.headers.get("content-security-policy") === null);
+      check("/.env marks the trap (playful mode)", env.headers.get("x-sentinel-trap") === "1");
+      const wp = await get("/wp-login.php");
+      check("/wp-login.php renders the fake WordPress form", wp.status === 200 && (await wp.text()).includes("WordPress"), String(wp.status));
+      const admin = await get("/admin");
+      check("/admin renders the fake admin console", admin.status === 200 && (await admin.text()).includes("Admin Console"), String(admin.status));
+      const users = await get("/api/honeypot/v1/users");
+      check("/api/honeypot/v1/users fakes a DB error", users.status === 500);
+      const git = await get("/.git/config");
+      check("/.git/config looks like a git config", (await git.text()).includes("[remote"));
+      const creds = await fetch(base + "/api/honeypot/wp-login", {
+        method: "POST",
+        redirect: "manual",
+        headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": "203.0.113.77" },
+        body: "log=admin&pwd=hunter2",
+      });
+      check("credential attempt redirects back with err=1", creds.status === 303 && (creds.headers.get("location") ?? "").includes("err=1"), String(creds.status));
+    }
+
+    console.log("\nAuthentication and roles");
+    const dash = await get("/dashboard");
+    check("dashboard without a session redirects to login with next", dash.status === 307 && (dash.headers.get("location") ?? "").includes("/login?next=%2Fdashboard"), `${dash.status} ${dash.headers.get("location")}`);
+
+    const cfg = await json(await get("/api/auth/config"));
+    check("auth config reports allowlist mode", cfg.mode === "allowlist", JSON.stringify(cfg));
+
+    const aliceRes = await post("/api/auth/session", { idToken: "fake:u1:alice@example.com:Alice" });
+    const alice = cookieFrom(aliceRes);
+    check("first allowlisted user gets a session", aliceRes.status === 200 && !!alice, String(aliceRes.status));
+    const bobRes = await post("/api/auth/session", { idToken: "fake:u2:bob@example.com:Bob" });
+    const bob = cookieFrom(bobRes);
+    check("second allowlisted user gets a session", bobRes.status === 200 && !!bob, String(bobRes.status));
+    const carolRes = await post("/api/auth/session", { idToken: "fake:u3:carol@example.com:Carol" });
+    check("non-allowlisted email is rejected", carolRes.status === 403 && (await json(carolRes)).error === "email_not_allowed", String(carolRes.status));
+
+    const A = { cookie: alice };
+    const B = { cookie: bob };
+    const d1 = await (await get("/dashboard", { headers: A })).text();
+    check("first user is Super Admin", d1.includes("Super Admin"));
+    const d2 = await (await get("/dashboard", { headers: A })).text();
+    check("first user stays Super Admin on the next request (role cache regression)", d2.includes("Super Admin"));
+    const d3 = await (await get("/dashboard", { headers: B })).text();
+    check("second user is Viewer", d3.includes("Viewer"));
+
+    const promote = await fetch(base + "/api/roles/u2", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...A },
+      body: JSON.stringify({ role: "it-admin" }),
+    });
+    check("super-admin can promote a user", promote.status === 200, String(promote.status));
+    const d4 = await (await get("/dashboard", { headers: B })).text();
+    check("promotion is visible immediately and sticks", d4.includes("IT Administrator"));
+    const badRole = await fetch(base + "/api/roles/u2", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...A },
+      body: JSON.stringify({ role: "god" }),
+    });
+    check("invalid role is rejected", badRole.status === 400, String(badRole.status));
+    const selfRole = await fetch(base + "/api/roles/u1", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...A },
+      body: JSON.stringify({ role: "viewer" }),
+    });
+    check("cannot change your own role", selfRole.status === 400, String(selfRole.status));
+    const bobPromotes = await fetch(base + "/api/roles/u1", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...B },
+      body: JSON.stringify({ role: "viewer" }),
+    });
+    check("non super-admin gets 403, not 401", bobPromotes.status === 403, String(bobPromotes.status));
+    const anon = await fetch(base + "/api/roles/u1", { method: "PATCH", headers: { "content-type": "application/json" }, body: "{}" });
+    check("anonymous gets 401", anon.status === 401, String(anon.status));
+    const rolesPage = await get("/dashboard/roles", { headers: B });
+    check("non super-admin on roles page is redirected to /dashboard/forbidden (no 500)", rolesPage.status === 307 && (rolesPage.headers.get("location") ?? "").includes("/dashboard/forbidden"), `${rolesPage.status} ${rolesPage.headers.get("location")}`);
+    const forbidden = await get("/dashboard/forbidden", { headers: B });
+    check("forbidden page renders", forbidden.status === 200 && (await forbidden.text()).includes("do not have access"));
+
+    console.log("\nInput validation");
+    {
+      const badStatusAlertId = "nonexistent";
+      const r1 = await fetch(base + `/api/alerts/${badStatusAlertId}`, { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ status: "not-a-real-status" }) });
+      check("alert status must be a known value", r1.status === 400, String(r1.status));
+      const alertsRes = await json(await get("/api/alerts", { headers: A }));
+      const alert = (alertsRes.alerts ?? [])[0];
+      check("credential attempt created an alert", !!alert, JSON.stringify(alertsRes).slice(0, 80));
+      if (alert) {
+        const r2 = await fetch(base + `/api/alerts/${alert.id}`, { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ status: "investigating" }) });
+        check("valid alert status is accepted", r2.status === 200, String(r2.status));
+        const one = await json(await get(`/api/alerts/${alert.id}`, { headers: A }));
+        check("alert status persisted", one.alert?.status === "investigating", JSON.stringify(one).slice(0, 80));
+        const detail = await get(`/dashboard/alerts/${alert.id}`, { headers: A });
+        check("alert detail page renders", detail.status === 200 && (await detail.text()).includes("Event attributes"), String(detail.status));
+      }
+      const b1 = await post("/api/blocklist", { ip: "hello world" }, A);
+      check("blocklist rejects a non-IP", b1.status === 400, String(b1.status));
+      const b2 = await post("/api/blocklist", { ip: "203.0.113.9", reason: "e2e" }, A);
+      check("blocklist accepts a real IP", b2.status === 200, String(b2.status));
+      const blockedDecoy = await get("/.env", { headers: { "x-forwarded-for": "203.0.113.9" } });
+      check("blocked IP gets 403 from decoys", blockedDecoy.status === 403, String(blockedDecoy.status));
+    }
+
+    console.log("\nScanner guard rails");
+    {
+      for (const url of ["http://127.0.0.1:1/", "http://169.254.169.254/latest/meta-data/", "http://localhost:3000", "http://10.0.0.8/"]) {
+        const r = await post("/api/assets", { name: "x", url }, A);
+        check(`asset ${url} is rejected`, r.status === 400, String(r.status));
+      }
+      const ok = await post("/api/assets", { name: "Public IP", url: "https://1.1.1.1" }, A);
+      const created = await json(ok);
+      check("public asset is accepted", ok.status === 201 && created.asset?.verified === false && String(created.asset?.verificationToken ?? "").startsWith("sentinel-verify="), String(ok.status));
+      if (created.asset) {
+        const scan = await post("/api/scans", { assetId: created.asset.id }, A);
+        const scanBody = await json(scan);
+        check("scan runs and returns findings", scan.status === 200 && Array.isArray(scanBody.scan?.findings), String(scan.status));
+        check("unverified asset skips active path probes", !(scanBody.scan?.findings ?? []).some((f) => f.category === "exposure"));
+        const verify = await fetch(base + `/api/assets/${created.asset.id}/verify`, { method: "POST", headers: A });
+        check("verification fails cleanly without the token", verify.status === 422, String(verify.status));
+      }
+      const cronNoAuth = await get("/api/cron/scans");
+      check("cron endpoint requires the secret", cronNoAuth.status === 401, String(cronNoAuth.status));
+      const cron = await get("/api/cron/scans", { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+      check("cron endpoint runs with the secret", cron.status === 200, String(cron.status));
+    }
+
+    console.log("\nEmbed beacon");
+    {
+      const proj = await json(await post("/api/v1/projects", { name: "E2E Site", domain: "e2e.example" }, A));
+      check("project created with an API key", typeof proj.apiKey === "string" && proj.apiKey.startsWith("bps_"), JSON.stringify(proj).slice(0, 60));
+      if (proj.apiKey) {
+        const spoof = await post("/api/v1/beacon", { path: "/spoofed", ip: "not-an-ip" }, { "x-sentinel-key": proj.apiKey });
+        check("beacon with a bogus reported IP still records", spoof.status === 201, String(spoof.status));
+        const reported = await post("/api/v1/beacon", { path: "/reported", ip: "198.51.100.77" }, { "x-sentinel-key": proj.apiKey });
+        check("beacon with a valid reported IP records", reported.status === 201, String(reported.status));
+        const events = await json(await get("/api/events", { headers: A }));
+        const spoofed = (events.events ?? []).find((e) => e.route === "/spoofed");
+        const rep = (events.events ?? []).find((e) => e.route === "/reported");
+        check("bogus reported IP falls back to the connection IP", spoofed?.metadata?.ipSource === "connection", JSON.stringify(spoofed?.metadata ?? {}).slice(0, 80));
+        check("valid reported IP is tagged as reported", rep?.ip === "198.51.100.77" && rep?.metadata?.ipSource === "reported");
+        const badKey = await post("/api/v1/beacon", { path: "/x" }, { "x-sentinel-key": "bps_live_nope" });
+        check("unknown API key is rejected", badKey.status === 401, String(badKey.status));
+      }
+    }
+
+    console.log("\nSign-out revocation");
+    {
+      const before = await get("/api/events", { headers: B });
+      check("session works before sign-out", before.status === 200, String(before.status));
+      const out = await fetch(base + "/api/auth/session", { method: "DELETE", headers: B });
+      check("sign-out succeeds", out.status === 200, String(out.status));
+      const after = await get("/api/events", { headers: B });
+      check("old cookie is rejected after sign-out", after.status === 401, String(after.status));
+    }
+
+    console.log("\nLogin rate limit");
+    {
+      let sawLimit = false;
+      for (let i = 0; i < 12 && !sawLimit; i += 1) {
+        const r = await post("/api/auth/session", { idToken: "garbage" });
+        if (r.status === 429) sawLimit = true;
+      }
+      check("session endpoint rate limits repeated attempts", sawLimit);
+    }
+  } catch (err) {
+    failures.push(`harness error: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    await stop();
+  }
+
+  console.log(`\n${passed} passed, ${failures.length} failed`);
+  if (failures.length > 0) {
+    console.log("\nFailures:");
+    for (const f of failures) console.log(`  - ${f}`);
+    console.log("\nServer log (tail):\n" + serverLog.split("\n").slice(-40).join("\n"));
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
