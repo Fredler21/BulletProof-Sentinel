@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ipFromHeaders } from "@/lib/server/request";
+import { ipFromHeaders, normalizeIp } from "@/lib/server/request";
 
 describe("ipFromHeaders", () => {
   it("uses the last valid address in X-Forwarded-For (the proxy-appended one)", () => {
@@ -20,5 +20,12 @@ describe("ipFromHeaders", () => {
   it("accepts IPv6", () => {
     const h = new Headers({ "x-forwarded-for": "2001:db8::1" });
     expect(ipFromHeaders(h)).toBe("2001:db8::1");
+  });
+  it("unwraps IPv4-mapped IPv6 addresses so one attacker has one identity", () => {
+    expect(normalizeIp("::ffff:203.0.113.5")).toBe("203.0.113.5");
+    expect(normalizeIp("::FFFF:127.0.0.1")).toBe("127.0.0.1");
+    expect(normalizeIp("2001:db8::1")).toBe("2001:db8::1");
+    const h = new Headers({ "x-forwarded-for": "::ffff:198.51.100.7" });
+    expect(ipFromHeaders(h)).toBe("198.51.100.7");
   });
 });

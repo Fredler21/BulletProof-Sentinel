@@ -439,7 +439,12 @@ async function main() {
       check("live stats per minute buckets sum to the hour", Array.isArray(stats.perMinute) && stats.perMinute.length === 60 && stats.perMinute.reduce((a, b) => a + b, 0) === stats.eventsLastHour, JSON.stringify(stats.perMinute).slice(0, 80));
       check("live stats threat level is explained", ["calm", "elevated", "critical"].includes(stats.threat?.level) && typeof stats.threat?.reason === "string" && stats.threat.reason.length > 10, JSON.stringify(stats.threat));
       check("live stats carry the operational counters", ["eventsLast24h", "sourcesLastHour", "credentialAttempts24h", "openAlerts", "blockedIps", "decoysArmed", "topSources", "topCountries", "topDecoys", "lastEventAt"].every((k) => k in stats), Object.keys(stats).join(","));
-      check("live stats top sources include the spoofed address", Array.isArray(stats.topSources) && stats.topSources.some((s) => s.ip === "198.51.100.91"), JSON.stringify(stats.topSources).slice(0, 100));
+      const hourCounts = new Map();
+      for (const it of full.items ?? []) if (it.createdAt >= hourAgo && it.ip) hourCounts.set(it.ip, (hourCounts.get(it.ip) ?? 0) + 1);
+      const busiest = Math.max(0, ...hourCounts.values());
+      const top = Array.isArray(stats.topSources) ? stats.topSources : [];
+      check("live stats top sources are ranked by real counts", top.length > 0 && top.every((s, i) => i === 0 || top[i - 1].count >= s.count) && top[0].count === busiest && hourCounts.get(top[0].ip) === top[0].count, JSON.stringify(top.slice(0, 3)).slice(0, 120));
+      check("live stats count the spoofed address as a source", hourCounts.has("198.51.100.91") && stats.sourcesLastHour === hourCounts.size, `${stats.sourcesLastHour} vs ${hourCounts.size}`);
       const page = await get("/dashboard/live", { headers: A });
       check("live console page renders", page.status === 200 && (await page.text()).includes("Live console"), String(page.status));
     }
