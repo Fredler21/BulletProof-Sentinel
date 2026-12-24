@@ -6,6 +6,7 @@ export type SecurityEventType =
   | "auth.signup"
   | "honeypot.trigger"
   | "honeypot.credentials"
+  | "honeypot.upload"
   | "scan.suspicious"
   | "tripwire.triggered"
   | "system";

@@ -41,7 +41,25 @@ const DEFAULT_TRAPS: ReadonlyArray<
     path: DECOY_TRAP_PATH,
     kind: "hidden-route",
     description:
-      "Fake .env, .git, config, backup and API responses served from 30+ scanner paths.",
+      "Fake .env, .git, config, backup and API responses served from 25+ scanner paths.",
+  },
+  {
+    name: "WordPress XML-RPC",
+    path: "/honeypot/xmlrpc",
+    kind: "fake-api",
+    description: "Fake xmlrpc.php that records credential attempts sent over XML-RPC.",
+  },
+  {
+    name: "Database Admin Login",
+    path: "/honeypot/phpmyadmin",
+    kind: "fake-admin",
+    description: "Fake phpMyAdmin sign-in that captures database credential attempts.",
+  },
+  {
+    name: "File Upload Trap",
+    path: "/honeypot/upload",
+    kind: "fake-api",
+    description: "Fake uploader that records webshell drop attempts with file names and hashes.",
   },
 ];
 

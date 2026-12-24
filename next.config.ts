@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { DECOY_PATHS, FAKE_LOGIN_REWRITES } from "./src/lib/honeypotPaths";
+import { API_TRAP_REWRITES, DECOY_PATHS, FAKE_LOGIN_REWRITES } from "./src/lib/honeypotPaths";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
       // Paths that look like an admin login in a browser → render the fake
       // admin/WordPress login page so the attacker sees a convincing form.
       ...FAKE_LOGIN_REWRITES.map((r) => ({ ...r })),
+      // xmlrpc.php and the upload paths answer from API style traps.
+      ...API_TRAP_REWRITES.map((r) => ({ ...r })),
       // Paths that look like config files, API probes, or scanner targets →
       // route to the decoy responder which returns realistic-looking content.
       ...DECOY_PATHS.map((source) => ({

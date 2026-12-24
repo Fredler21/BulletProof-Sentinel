@@ -13,6 +13,29 @@ export const FAKE_LOGIN_REWRITES: ReadonlyArray<{ source: string; destination: s
   { source: "/wp-admin", destination: "/honeypot/wp-login" },
   { source: "/wp-admin/setup-config.php", destination: "/honeypot/wp-login" },
   { source: "/wp-login.php", destination: "/honeypot/wp-login" },
+  { source: "/phpmyadmin", destination: "/honeypot/phpmyadmin" },
+  { source: "/phpmyadmin/index.php", destination: "/honeypot/phpmyadmin" },
+  { source: "/phpMyAdmin", destination: "/honeypot/phpmyadmin" },
+  { source: "/phpMyAdmin/index.php", destination: "/honeypot/phpmyadmin" },
+  { source: "/pma", destination: "/honeypot/phpmyadmin" },
+  { source: "/pma/index.php", destination: "/honeypot/phpmyadmin" },
+  { source: "/mysql", destination: "/honeypot/phpmyadmin" },
+  { source: "/dbadmin", destination: "/honeypot/phpmyadmin" },
+];
+
+/**
+ * Public paths answered by an API style trap (no page). xmlrpc.php records
+ * XML-RPC credential attempts; the upload paths record webshell drops.
+ */
+export const API_TRAP_REWRITES: ReadonlyArray<{ source: string; destination: string }> = [
+  { source: "/xmlrpc.php", destination: "/api/honeypot/xmlrpc" },
+  { source: "/wordpress/xmlrpc.php", destination: "/api/honeypot/xmlrpc" },
+  { source: "/wp/xmlrpc.php", destination: "/api/honeypot/xmlrpc" },
+  { source: "/upload.php", destination: "/api/honeypot/upload" },
+  { source: "/upload", destination: "/api/honeypot/upload" },
+  { source: "/api/upload", destination: "/api/honeypot/upload" },
+  { source: "/files/upload", destination: "/api/honeypot/upload" },
+  { source: "/fileupload.php", destination: "/api/honeypot/upload" },
 ];
 
 export const DECOY_PATHS: ReadonlyArray<string> = [
@@ -24,9 +47,6 @@ export const DECOY_PATHS: ReadonlyArray<string> = [
   "/.git/HEAD",
   "/wp-config.php",
   "/wp-config.php.bak",
-  "/phpmyadmin",
-  "/phpmyadmin/index.php",
-  "/pma",
   "/server-status",
   "/actuator",
   "/actuator/env",
@@ -48,10 +68,11 @@ export const DECOY_PATHS: ReadonlyArray<string> = [
 ];
 
 const FAKE_LOGIN_SET = new Set(FAKE_LOGIN_REWRITES.map((r) => r.source));
+const API_TRAP_SET = new Set(API_TRAP_REWRITES.map((r) => r.source));
 const DECOY_SET = new Set(DECOY_PATHS);
 
 export function isHoneypotPath(pathname: string): boolean {
-  if (FAKE_LOGIN_SET.has(pathname) || DECOY_SET.has(pathname)) return true;
+  if (FAKE_LOGIN_SET.has(pathname) || API_TRAP_SET.has(pathname) || DECOY_SET.has(pathname)) return true;
   return (
     pathname.startsWith("/honeypot/") ||
     pathname.startsWith("/api/honeypot/") ||

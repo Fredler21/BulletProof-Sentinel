@@ -288,6 +288,40 @@ async function main() {
 
     await runVulnerableTargetChecks({ base, get, post, json, check, freePort, headers: A });
 
+    console.log("\nNew built-in traps");
+    {
+      const xmlGet = await get("/xmlrpc.php");
+      check("/xmlrpc.php answers GET like WordPress", xmlGet.status === 405 && (await xmlGet.text()).includes("XML-RPC server accepts POST requests only."), String(xmlGet.status));
+      const payload = '<?xml version="1.0"?><methodCall><methodName>wp.getUsersBlogs</methodName><params><param><value><string>admin</string></value></param><param><value><string>Password1</string></value></param></params></methodCall>';
+      const xmlPost = await fetch(base + "/xmlrpc.php", { method: "POST", headers: { "content-type": "text/xml", "x-forwarded-for": "203.0.113.88" }, body: payload });
+      const xmlBody = await xmlPost.text();
+      check("/xmlrpc.php credential attempt gets a 403 fault", xmlPost.status === 200 && xmlBody.includes("<int>403</int>") && xmlBody.includes("Incorrect username or password."), `${xmlPost.status} ${xmlBody.slice(0, 80)}`);
+      check("/xmlrpc.php never names the product", !/sentinel/i.test(xmlBody));
+      const xmlAlerts = await json(await get("/api/alerts", { headers: A }));
+      const xmlAlertList = xmlAlerts.alerts ?? xmlAlerts.items ?? [];
+      check("xmlrpc credential attempt raised an alert", Array.isArray(xmlAlertList) && xmlAlertList.some((a) => /xmlrpc/i.test(`${a.title} ${a.source}`)), JSON.stringify(xmlAlertList.slice(0, 2)).slice(0, 120));
+      const pma = await get("/phpmyadmin");
+      const pmaText = await pma.text();
+      check("/phpmyadmin renders the fake phpMyAdmin login", pma.status === 200 && pmaText.includes("phpMyAdmin") && pmaText.includes("pma_username"), String(pma.status));
+      check("/phpmyadmin title never carries the product name", !/<title>[^<]*Sentinel/i.test(pmaText), (pmaText.match(/<title>[^<]*<\/title>/) || [""])[0]);
+      const pmaPost = await fetch(base + "/api/honeypot/phpmyadmin", { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": "203.0.113.90" }, body: "pma_username=root&pma_password=toor&server=1" });
+      check("phpMyAdmin credential attempt redirects back with err=1", pmaPost.status === 303 && (pmaPost.headers.get("location") ?? "").includes("err=1"), String(pmaPost.status));
+      const up = await get("/upload.php");
+      check("/upload.php shows an upload form", up.status === 200 && /type="file"/.test(await up.text()), String(up.status));
+      const form = new FormData();
+      form.append("file", new File(["<?php system($_GET['c']); ?>"], "shell.php", { type: "application/x-php" }));
+      const upPost = await fetch(base + "/upload.php", { method: "POST", headers: { "x-forwarded-for": "203.0.113.89" }, body: form });
+      const upText = await upPost.text();
+      check("/upload.php pretends the upload worked", upPost.status === 200 && upText.includes("uploaded") && upText.includes("shell.php"), `${upPost.status} ${upText.slice(0, 80)}`);
+      check("/upload.php never names the product", !/sentinel/i.test(upText));
+      const upEvents = await json(await get("/api/events", { headers: A }));
+      const upList = upEvents.events ?? [];
+      check("webshell drop recorded as a critical honeypot.upload event", upList.some((e) => e.type === "honeypot.upload" && e.severity === "critical" && String(e.message).includes("shell.php")), JSON.stringify(upList.slice(0, 2).map((e) => [e.type, e.severity])).slice(0, 120));
+      const robots = await get("/robots.txt");
+      const robotsText = await robots.text();
+      check("/robots.txt lays the bait trail", robots.status === 200 && robotsText.includes("Disallow: /phpmyadmin") && robotsText.includes("Disallow: /xmlrpc.php"), String(robots.status));
+    }
+
     console.log("\nTripwires");
     {
       const badKind = await post("/api/tripwires", { kind: "sms", label: "x" }, A);

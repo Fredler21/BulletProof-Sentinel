@@ -83,7 +83,7 @@ export async function applyAutoRules(event: SecurityEvent): Promise<void> {
   const now = Date.now();
   let mutated = false;
 
-  if (event.type === "honeypot.trigger") {
+  if (event.type === "honeypot.trigger" || event.type === "honeypot.upload") {
     if (now - activity.honeypotWindowStart > HONEYPOT_WINDOW_MS) {
       activity.honeypotWindowStart = now;
       activity.honeypotCount = 0;
