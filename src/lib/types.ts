@@ -7,6 +7,7 @@ export type SecurityEventType =
   | "honeypot.trigger"
   | "honeypot.credentials"
   | "scan.suspicious"
+  | "tripwire.triggered"
   | "system";
 
 export interface SecurityEvent {
@@ -306,4 +307,73 @@ export interface BeaconPayload {
   passwordLength?: number | null;
   message?: string | null;
   metadata?: Record<string, string | number | boolean | null>;
+}
+
+// ---------- Console tools: tripwires, investigator, integrations, quick check ----------
+
+/** A canary style token that fires a high severity event when it is used. */
+export type TripwireKind = "url" | "api-key";
+
+export interface Tripwire {
+  id: string;
+  ownerUid: string;
+  kind: TripwireKind;
+  label: string;
+  memo: string;
+  /** sha256 of the secret value; the value itself is never stored. */
+  tokenHash: string;
+  /** First characters of the value, for display only. */
+  tokenPrefix: string;
+  createdAt: number;
+  hits: number;
+  lastHitAt: number | null;
+}
+
+export interface IntegrationSettings {
+  webhookUrl: string | null;
+  webhookEnabled: boolean;
+  minSeverity: ThreatSeverity;
+  updatedAt: number;
+  updatedBy: string | null;
+}
+
+export interface RouteCount {
+  route: string;
+  count: number;
+}
+
+export interface TypeCount {
+  type: SecurityEventType;
+  count: number;
+}
+
+/** Everything the console knows about one source address. */
+export interface IpDossier {
+  ip: string;
+  eventCount: number;
+  firstSeenAt: number | null;
+  lastSeenAt: number | null;
+  maxSeverity: ThreatSeverity | null;
+  topRoutes: RouteCount[];
+  typeCounts: TypeCount[];
+  userAgents: string[];
+  events: SecurityEvent[];
+  alerts: AlertItem[];
+  blocked: BlockedIp | null;
+  geo: GeoInfo | null;
+  reverseDns: string[];
+}
+
+/** Passive scan of a URL that is not saved anywhere. */
+export interface QuickCheckResult {
+  url: string;
+  hostname: string;
+  statusCode: number | null;
+  serverHeader: string | null;
+  poweredByHeader: string | null;
+  responseHeaders: Record<string, string>;
+  findings: ScanFinding[];
+  score: number;
+  severity: ThreatSeverity;
+  durationMs: number;
 }
