@@ -25,7 +25,7 @@ I am proud to introduce **Bulletproof Sentinel**, a project I designed and built
 
 Most security tools you can download today have one big problem. Attackers already know how they work. Public honeypots, default firewall rules, and well known scanners all leave small clues that experienced hackers learn to spot in seconds. Once they recognize the tool, they simply walk around it.
 
-I built Bulletproof Sentinel to fix that. Because the code, the decoys, and the detection logic are all custom, attackers cannot rely on the usual tricks to bypass it.
+I built Bulletproof Sentinel to fix that. Because the code, the decoys, and the detection logic are all custom, attackers cannot rely on the usual tricks to bypass it. In stealth mode the decoys carry no branding at all, so even a careful attacker only sees a leaky server.
 
 ### What it does
 
@@ -81,13 +81,81 @@ This is more than a portfolio project. It is a working defensive tool built on a
 
 The platform currently includes:
 
-* Secure user authentication with session cookies.
-* A protected security dashboard with stats, recent events, and active alerts.
-* A full event logging system that records every meaningful action.
-* A custom honeypot engine with several realistic decoys.
-* An alert center where high and critical events can be reviewed and acknowledged.
+* Secure user authentication with session cookies, closed sign-ups by default, an email allowlist, and sign-out that revokes the session everywhere.
+* Role based access (Viewer, IT Administrator, Security Analyst, Super Admin). The first operator becomes Super Admin; pages a role cannot see redirect to a friendly 403 instead of an error.
+* A protected security dashboard with stats, recent events, and open alerts.
+* A full event logging system that records every meaningful action, with automatic expiry of old events.
+* A custom honeypot engine with several realistic decoys, a playful mode for demos and a stealth mode for production.
+* An alert center where high and critical events can be reviewed, assigned, annotated and acknowledged, with related events from the same address.
+* A website scanner that checks security headers, cookies, CORS, TLS certificate expiry and exposed files, with ownership verification before any active probing and a daily scheduled run.
+* Optional webhook notifications (Slack, Discord, Teams or any JSON endpoint) for new high and critical alerts.
 * AI assisted analysis that helps explain incidents and recommend next steps.
 * A live operations console for real time monitoring.
+* Security headers and a nonce based Content Security Policy on every app page.
+* Unit tests, an end-to-end suite that runs without Firebase credentials, and a GitHub Actions pipeline.
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env.local   # fill in the Firebase values
+npm run dev
+```
+
+1. Create a Firebase project with Authentication (Email/Password and Google) and Firestore.
+2. Paste the web app config into the `NEXT_PUBLIC_FIREBASE_*` variables and a service account JSON into `FIREBASE_SERVICE_ACCOUNT_JSON`.
+3. Put your own email in `SENTINEL_SUPER_ADMINS`. That address can always sign in and is promoted to Super Admin automatically.
+4. Deploy the Firestore rules and the composite indexes the queries need:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+The indexes file also enables the TTL policy on `security_events.expiresAt`, so old events are deleted by Firestore for free.
+
+## Who can sign in
+
+Sign-ups are closed by default. Only existing operators, the addresses in `SENTINEL_SUPER_ADMINS`, and the very first user of a fresh deployment can create a session. Two switches change that:
+
+* `SENTINEL_ALLOWED_EMAILS`: a comma separated allowlist. When set, only those addresses can sign in or sign up.
+* `SENTINEL_OPEN_SIGNUP=true`: anyone with a Firebase account can sign up (fine for demos, not for production).
+
+Super Admins change roles from the User Roles page. Nobody can change their own role.
+
+## Honeypot modes
+
+The decoys live on the paths scanners try first: `/admin`, `/wp-login.php`, `/.env`, `/.git/config`, `/phpmyadmin`, `/actuator/env`, `/graphql`, `/backup.sql` and more (see `src/lib/honeypotPaths.ts`).
+
+* Playful mode (default): decoys taunt the visitor and announce the trap with `X-Sentinel-*` headers. Good for demos.
+* Stealth mode (`HONEYPOT_STEALTH=true`): decoys look like real leaked files and real error pages, with no Sentinel branding anywhere. Use this in production so an attacker cannot tell they were caught.
+
+Logged in operators are never recorded when they visit a decoy, so you can test freely. Trap hits are deduplicated per address for ten minutes and rate limited to six per minute per address so a scanner cannot burn your Firestore quota. If Firestore is down the decoys still answer; only the logging is skipped.
+
+## Scanner
+
+Any public URL can be added, but private, loopback, link-local and cloud metadata addresses are refused, and the host is re-resolved before every scan. Active probing of sensitive paths (`/.env`, `/.git/HEAD`, `/wp-admin/`, `/phpinfo.php`, `/server-status`) only runs on assets whose ownership you have verified, either with a DNS TXT record on `_sentinel.<host>` or a file at `/.well-known/sentinel-verify.txt` containing the token shown in the dashboard.
+
+A daily cron (see `vercel.json`) calls `/api/cron/scans` with `Authorization: Bearer $CRON_SECRET` and rescans up to five assets that have not been checked in the last twenty hours. Any scheduler can call the same endpoint.
+
+## Alert notifications
+
+Set `ALERT_WEBHOOK_URL` to a Slack, Discord, Teams or generic JSON webhook and every new alert at or above `ALERT_WEBHOOK_MIN_SEVERITY` (default `high`) is posted there, with a link back to the dashboard when `SENTINEL_PUBLIC_URL` is set.
+
+## Testing
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm test            # unit tests (vitest)
+npm run build
+npm run test:e2e    # starts the production build with an in-memory Firebase and exercises every flow
+```
+
+The end-to-end suite sets `SENTINEL_FAKE_FIREBASE=1`, which swaps Firestore and Auth for an in-memory fake. That switch is ignored on Vercel so it can never be turned on in production. The GitHub Actions workflow in `.github/workflows/ci.yml` runs all of the above on every push and pull request.
+
+## Design
+
+The interface follows a design system built in Google Stitch for this project: Inter for the interface, JetBrains Mono for addresses, paths and counters, flat eight pixel cards on a `#0a0e16` canvas, a single cyan accent and a five step severity scale (red, orange, amber, sky, green). Tokens live in `tailwind.config.ts`, shared component classes in `src/app/globals.css`.
 
 ## Status
 
