@@ -15,6 +15,7 @@ const TYPE_LABEL: Record<SecurityEventType, string> = {
   "auth.signup": "Sign up",
   "honeypot.trigger": "Decoy hit",
   "honeypot.credentials": "Credential attempt",
+  "honeypot.upload": "Webshell upload",
   "scan.suspicious": "Suspicious scan",
   "tripwire.triggered": "Tripwire",
   system: "System",
