@@ -5,7 +5,8 @@
  *   npm run test:e2e
  *
  * It starts `next start` on a free port, exercises the public decoys, the
- * session/role flow, input validation, the scanner guard rails and sign-out
+ * session/role flow, input validation, the scanner guard rails, the console
+ * tools (tripwires, IP investigator, integrations, quick check) and sign-out
  * revocation, then stops the server and exits non-zero on any failure.
  */
 import { spawn } from "node:child_process";
@@ -273,6 +274,101 @@ async function main() {
         const badKey = await post("/api/v1/beacon", { path: "/x" }, { "x-sentinel-key": "bps_live_nope" });
         check("unknown API key is rejected", badKey.status === 401, String(badKey.status));
       }
+    }
+
+    console.log("\nTripwires");
+    {
+      const badKind = await post("/api/tripwires", { kind: "sms", label: "x" }, A);
+      check("tripwire kind must be known", badKind.status === 400, String(badKind.status));
+      const noLabel = await post("/api/tripwires", { kind: "url", label: "  " }, A);
+      check("tripwire needs a label", noLabel.status === 400, String(noLabel.status));
+      const created = await json(await post("/api/tripwires", { kind: "url", label: "Backup link", memo: "e2e" }, A));
+      check("url tripwire is created with a one-time token", typeof created.token === "string" && created.tripwire?.kind === "url" && String(created.url ?? "").endsWith(`/t/${created.token}`), JSON.stringify(created).slice(0, 80));
+      const hit = await get(`/t/${created.token}`, { headers: { "x-forwarded-for": "198.51.100.200", referer: "https://paste.example/leak" } });
+      check("tripwire link answers 200 in playful mode and marks the trap", hit.status === 200 && hit.headers.get("x-sentinel-trap") === "1", String(hit.status));
+      check("tripwire link carries no app CSP", hit.headers.get("content-security-policy") === null);
+      const unknown = await get("/t/not-a-real-token-xxxxxxxx");
+      check("unknown token answers the same way", unknown.status === 200, String(unknown.status));
+      // The recent-events list is cached for 20s; the investigator reads by IP
+      // without that cache, so it sees the hit at once.
+      const seen = (await json(await get("/api/investigate?ip=198.51.100.200", { headers: A }))).dossier;
+      const tripEvent = (seen?.events ?? []).find((e) => e.type === "tripwire.triggered" && e.metadata?.via === "url");
+      check("link hit recorded a high severity event with the source and referer", tripEvent?.severity === "high" && tripEvent?.ip === "198.51.100.200" && tripEvent?.metadata?.tripwireLabel === "Backup link" && tripEvent?.metadata?.referer === "https://paste.example/leak", JSON.stringify(tripEvent ?? {}).slice(0, 120));
+      check("link hit raised an alert", (seen?.alerts ?? []).some((a) => a.source === "tripwire.triggered"), JSON.stringify(seen?.alerts ?? []).slice(0, 80));
+      const list = await json(await get("/api/tripwires", { headers: A }));
+      const tw = (list.tripwires ?? []).find((t) => t.id === created.tripwire.id);
+      check("tripwire hit counter moved", tw?.hits === 1 && !!tw?.lastHitAt, JSON.stringify(tw ?? {}).slice(0, 80));
+      check("token is stored hashed, never in clear", !!tw && !JSON.stringify(tw).includes(created.token));
+      const key = await json(await post("/api/tripwires", { kind: "api-key", label: "Leaked key" }, A));
+      check("api key tripwire looks like an embed key", typeof key.token === "string" && key.token.startsWith("bps_live_") && key.url === null, JSON.stringify(key).slice(0, 60));
+      const use = await post("/api/v1/beacon", { path: "/x" }, { "x-sentinel-key": key.token, "x-forwarded-for": "198.51.100.201" });
+      check("using the fake key still gets a plain 401", use.status === 401, String(use.status));
+      const seenKey = (await json(await get("/api/investigate?ip=198.51.100.201", { headers: A }))).dossier;
+      check("fake key use was recorded as a tripwire event", (seenKey?.events ?? []).some((e) => e.type === "tripwire.triggered" && e.metadata?.via === "beacon" && e.ip === "198.51.100.201"), JSON.stringify(seenKey?.events ?? []).slice(0, 80));
+      const notMine = await fetch(base + `/api/tripwires/${created.tripwire.id}`, { method: "DELETE", headers: B });
+      check("another user cannot delete the tripwire", notMine.status === 404, String(notMine.status));
+      const del = await fetch(base + `/api/tripwires/${created.tripwire.id}`, { method: "DELETE", headers: A });
+      check("owner can delete the tripwire", del.status === 200, String(del.status));
+      const page = await get("/dashboard/tripwires", { headers: A });
+      check("tripwires page renders", page.status === 200 && (await page.text()).includes("Leaked key"), String(page.status));
+    }
+
+    console.log("\nIP investigator");
+    {
+      const junk = await get("/api/investigate?ip=hello", { headers: A });
+      check("investigator API rejects junk", junk.status === 400, String(junk.status));
+      const anon = await get("/api/investigate?ip=198.51.100.200");
+      check("investigator API needs a session", anon.status === 401, String(anon.status));
+      const dossier = (await json(await get("/api/investigate?ip=198.51.100.200", { headers: A }))).dossier;
+      check("investigator finds the tripwire hit", dossier?.eventCount >= 1 && dossier?.topRoutes?.length >= 1 && dossier?.maxSeverity === "high", JSON.stringify(dossier ?? {}).slice(0, 100));
+      check("investigator links the alert it raised", Array.isArray(dossier?.alerts) && dossier.alerts.length >= 1);
+      const page = await get("/dashboard/investigate?ip=198.51.100.200", { headers: A });
+      const html = await page.text();
+      check("investigator page renders the dossier", page.status === 200 && html.includes("198.51.100.200") && html.includes("Tripwire link opened"), String(page.status));
+      const junkPage = await get("/dashboard/investigate?ip=not-an-ip", { headers: A });
+      check("investigator page explains an invalid address", junkPage.status === 200 && (await junkPage.text()).includes("is not a valid IP address"));
+      const empty = await get("/dashboard/investigate", { headers: A });
+      check("investigator page renders its search form", empty.status === 200 && (await empty.text()).includes("Look up"));
+    }
+
+    console.log("\nIntegrations");
+    {
+      const anon = await get("/api/integrations");
+      check("integrations need a session", anon.status === 401, String(anon.status));
+      const put = (body, headers) => fetch(base + "/api/integrations", { method: "PUT", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const priv = await put({ webhookUrl: "http://127.0.0.1:9/hook", webhookEnabled: true, minSeverity: "high" }, A);
+      check("integrations reject a private webhook host", priv.status === 400, String(priv.status));
+      const meta = await put({ webhookUrl: "http://169.254.169.254/latest/meta-data/", webhookEnabled: true, minSeverity: "high" }, A);
+      check("integrations reject the cloud metadata address", meta.status === 400, String(meta.status));
+      const badSev = await put({ webhookUrl: "https://example.com/hook", webhookEnabled: true, minSeverity: "extreme" }, A);
+      check("integrations reject an unknown severity", badSev.status === 400, String(badSev.status));
+      const ok = await put({ webhookUrl: "https://example.com/hooks/sentinel", webhookEnabled: true, minSeverity: "critical" }, A);
+      const saved = await json(ok);
+      check("integrations save a public webhook", ok.status === 200 && saved.settings?.webhookUrl === "https://example.com/hooks/sentinel" && saved.settings?.webhookEnabled === true && saved.settings?.minSeverity === "critical", `${ok.status} ${JSON.stringify(saved).slice(0, 80)}`);
+      const got = await json(await get("/api/integrations", { headers: A }));
+      check("integrations read back with environment status", got.settings?.webhookEnabled === true && Array.isArray(got.environment) && got.environment.some((s) => s.key === "cron" && s.on === true), JSON.stringify(got).slice(0, 100));
+      const test = await fetch(base + "/api/integrations/test", { method: "POST", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ url: "http://10.0.0.8/hook" }) });
+      check("test delivery refuses a private url", test.status === 400, String(test.status));
+      const page = await get("/dashboard/integrations", { headers: A });
+      check("integrations page renders for an administrator", page.status === 200 && (await page.text()).includes("Alert webhook"), String(page.status));
+      const off = await put({ webhookUrl: "https://example.com/hooks/sentinel", webhookEnabled: false, minSeverity: "high" }, A);
+      check("integrations can be switched off again", off.status === 200 && (await json(off)).settings?.webhookEnabled === false, String(off.status));
+    }
+
+    console.log("\nQuick check");
+    {
+      const anon = await post("/api/scans/quick", { url: "https://1.1.1.1" });
+      check("quick check needs a session", anon.status === 401, String(anon.status));
+      const priv = await post("/api/scans/quick", { url: "http://127.0.0.1:1/" }, A);
+      check("quick check refuses a private url", priv.status === 400, String(priv.status));
+      const missing = await post("/api/scans/quick", {}, A);
+      check("quick check needs a url", missing.status === 400, String(missing.status));
+      const q = await post("/api/scans/quick", { url: "https://1.1.1.1" }, A);
+      const body = await json(q);
+      check("quick check returns passive findings without saving", q.status === 200 && Array.isArray(body.check?.findings) && typeof body.check?.score === "number" && body.check?.hostname === "1.1.1.1", `${q.status} ${JSON.stringify(body).slice(0, 80)}`);
+      check("quick check never probes sensitive paths", !(body.check?.findings ?? []).some((f) => f.category === "exposure"));
+      const scannerPage = await get("/dashboard/scanner", { headers: A });
+      check("scanner page shows the quick check", scannerPage.status === 200 && (await scannerPage.text()).includes("Quick check"), String(scannerPage.status));
     }
 
     console.log("\nSign-out revocation");
