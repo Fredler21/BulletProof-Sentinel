@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   assertPublicHttpUrl,
   isBlockedHostname,
@@ -72,5 +72,43 @@ describe("assertPublicHttpUrl", () => {
     const url = await assertPublicHttpUrl("http://1.1.1.1/path");
     expect(url.protocol).toBe("http:");
     expect(url.pathname).toBe("/path");
+  });
+});
+
+describe("SENTINEL_SCAN_ALLOW_LOOPBACK test hook", () => {
+  afterEach(() => {
+    delete process.env.SENTINEL_SCAN_ALLOW_LOOPBACK;
+    process.env.SENTINEL_FAKE_FIREBASE = "1";
+    delete process.env.VERCEL;
+  });
+
+  it("is off by default", async () => {
+    await expect(assertPublicHttpUrl("http://127.0.0.1:3150/")).rejects.toBeInstanceOf(UnsafeUrlError);
+  });
+
+  it("allows exactly 127.0.0.1 with the fake active", async () => {
+    process.env.SENTINEL_SCAN_ALLOW_LOOPBACK = "1";
+    const url = await assertPublicHttpUrl("http://127.0.0.1:3150/wp-login.php");
+    expect(url.hostname).toBe("127.0.0.1");
+  });
+
+  it.each(["http://127.0.0.2/", "http://[::1]/", "http://localhost/", "http://10.0.0.1/", "http://169.254.169.254/"])(
+    "still rejects %s with the hook on",
+    async (raw) => {
+      process.env.SENTINEL_SCAN_ALLOW_LOOPBACK = "1";
+      await expect(assertPublicHttpUrl(raw)).rejects.toBeInstanceOf(UnsafeUrlError);
+    },
+  );
+
+  it("is ignored outside fake mode", async () => {
+    process.env.SENTINEL_SCAN_ALLOW_LOOPBACK = "1";
+    process.env.SENTINEL_FAKE_FIREBASE = "0";
+    await expect(assertPublicHttpUrl("http://127.0.0.1/")).rejects.toBeInstanceOf(UnsafeUrlError);
+  });
+
+  it("is ignored on Vercel even with the fake flag set", async () => {
+    process.env.SENTINEL_SCAN_ALLOW_LOOPBACK = "1";
+    process.env.VERCEL = "1";
+    await expect(assertPublicHttpUrl("http://127.0.0.1/")).rejects.toBeInstanceOf(UnsafeUrlError);
   });
 });

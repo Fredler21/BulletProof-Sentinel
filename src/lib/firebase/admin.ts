@@ -14,6 +14,11 @@ import { fakeAuth, fakeDb } from "@/lib/firebase/fake";
 const USE_FAKE =
   process.env.SENTINEL_FAKE_FIREBASE === "1" && !process.env.VERCEL;
 
+/** True when the in-memory fake is in use (never on Vercel). */
+export function isFakeFirebase(): boolean {
+  return process.env.SENTINEL_FAKE_FIREBASE === "1" && !process.env.VERCEL;
+}
+
 function loadServiceAccount(): ServiceAccount {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) {

@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
+import { isFakeFirebase } from "@/lib/firebase/admin";
 
 /**
  * Guards for anything that makes outbound requests on behalf of a user
@@ -111,6 +112,22 @@ export function isBlockedHostname(hostname: string): boolean {
   return BLOCKED_HOST_SUFFIXES.some((s) => h.endsWith(s));
 }
 
+/**
+ * Test hook. The e2e run scans a deliberately vulnerable mock site that
+ * listens on 127.0.0.1, which the guard below would (rightly) refuse. With
+ * the in-memory Firebase fake active AND SENTINEL_SCAN_ALLOW_LOOPBACK=1 the
+ * literal host 127.0.0.1 is allowed. Nothing else is: not localhost, not
+ * ::1, not 127.0.0.2. The fake is refused on Vercel, so this can never apply
+ * in production.
+ */
+function loopbackScanAllowed(host: string): boolean {
+  return (
+    host === "127.0.0.1" &&
+    isFakeFirebase() &&
+    process.env.SENTINEL_SCAN_ALLOW_LOOPBACK === "1"
+  );
+}
+
 export class UnsafeUrlError extends Error {
   constructor(message: string) {
     super(message);
@@ -140,6 +157,7 @@ export async function assertPublicHttpUrl(raw: string): Promise<URL> {
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host)) {
+    if (loopbackScanAllowed(host)) return url;
     if (isPrivateIp(host)) {
       throw new UnsafeUrlError(
         "Private, loopback and internal addresses cannot be scanned",
