@@ -2,14 +2,35 @@
  * In-memory stand-in for the Firebase Admin SDK, used by the test suite and
  * the end-to-end harness (SENTINEL_FAKE_FIREBASE=1). It is never enabled on
  * Vercel (see admin.ts). Supports the subset of the API this app uses:
- * collection/doc get/set/update/delete, where("==") with dotted paths,
+ * collection/doc get/set/update/delete, where with ==, !=, >, >=, <, <= on dotted paths,
  * orderBy, limit, batches, FieldValue.increment, session cookies and token
  * verification.
  *
  * Fake ID tokens look like  fake:<uid>:<email>:<display name>
  */
 type Data = Record<string, unknown>;
-type Filter = { field: string; value: unknown };
+type Filter = { field: string; op: string; value: unknown };
+
+const FILTER_OPS = new Set(["==", "!=", ">", ">=", "<", "<="]);
+
+function matches(actual: unknown, op: string, expected: unknown): boolean {
+  switch (op) {
+    case "==":
+      return actual === expected;
+    case "!=":
+      return actual !== expected;
+    case ">":
+      return typeof actual === "number" && typeof expected === "number" && actual > expected;
+    case ">=":
+      return typeof actual === "number" && typeof expected === "number" && actual >= expected;
+    case "<":
+      return typeof actual === "number" && typeof expected === "number" && actual < expected;
+    case "<=":
+      return typeof actual === "number" && typeof expected === "number" && actual <= expected;
+    default:
+      return false;
+  }
+}
 
 const store = new Map<string, Map<string, Data>>();
 const revoked = new Map<string, number>();
@@ -110,10 +131,10 @@ class Query {
     private lim: number | null = null,
   ) {}
   where(field: string, op: string, value: unknown): Query {
-    if (op !== "==") throw new Error(`fake firestore: unsupported op ${op}`);
+    if (!FILTER_OPS.has(op)) throw new Error(`fake firestore: unsupported op ${op}`);
     return new Query(
       this.colName,
-      [...this.filters, { field, value }],
+      [...this.filters, { field, op, value }],
       this.order,
       this.lim,
     );
@@ -126,7 +147,7 @@ class Query {
   }
   async get(): Promise<{ docs: Snap[]; empty: boolean; size: number }> {
     let rows = [...col(this.colName).entries()].filter(([, d]) =>
-      this.filters.every((f) => getPath(d, f.field) === f.value),
+      this.filters.every((f) => matches(getPath(d, f.field), f.op, f.value)),
     );
     if (this.order) {
       const { field, dir } = this.order;

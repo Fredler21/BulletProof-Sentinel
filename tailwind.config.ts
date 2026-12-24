@@ -1,17 +1,11 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Design tokens for the Sentinel console (Stitch design system
- * "Bulletproof Sentinel console"). The look follows the classic honeypot
- * console pattern: a deep green brand band across the top with the search box,
- * the section tabs and the page title, and white cards floating over its
- * bottom edge on a cool grey canvas.
- *
- * Two shifts share one set of class names: Day shift (light, default) and
- * Night shift (dark, toggled with the switch in the band). The values live as
- * CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is the
- * severity scale; `neon` only drives the Live Console theatre view, which
- * stays dark in both shifts.
+ * Design tokens for the Sentinel console. Two shifts share one set of class
+ * names: Day shift (light, default) and Night shift (dark). The values live
+ * as CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is
+ * the severity scale. The Live console keeps the night palette in both
+ * shifts and uses the same tokens.
  */
 const config: Config = {
   darkMode: "class",
@@ -48,14 +42,6 @@ const config: Config = {
           medium: "rgb(var(--sev-medium) / <alpha-value>)",
           low: "rgb(var(--sev-low) / <alpha-value>)",
           healthy: "rgb(var(--sev-healthy) / <alpha-value>)",
-        },
-        neon: {
-          pink: "#ff2bd6",
-          cyan: "#22d3ee",
-          purple: "#a855f7",
-          green: "#22ff88",
-          red: "#ff5577",
-          amber: "#ffb020",
         },
       },
       fontFamily: {
@@ -94,37 +80,15 @@ const config: Config = {
         card: "0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.08)",
         "card-hover": "0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.08)",
         raised: "0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08)",
-        // Neon glows retained for the Live Console theatre view.
-        "neon-cyan": "0 0 12px rgba(34,211,238,0.55), 0 0 32px rgba(34,211,238,0.18)",
-        "neon-pink": "0 0 12px rgba(255,43,214,0.55), 0 0 32px rgba(255,43,214,0.18)",
-        "neon-green": "0 0 12px rgba(34,255,136,0.55), 0 0 28px rgba(34,255,136,0.18)",
-        "neon-red": "0 0 12px rgba(255,85,119,0.55), 0 0 28px rgba(255,85,119,0.18)",
       },
       keyframes: {
         "pulse-ring": {
           "0%": { transform: "scale(0.6)", opacity: "0.9" },
           "100%": { transform: "scale(2.4)", opacity: "0" },
         },
-        scanline: {
-          "0%": { transform: "translateY(-100%)" },
-          "100%": { transform: "translateY(100%)" },
-        },
-        flicker: {
-          "0%,100%": { opacity: "1" },
-          "47%": { opacity: "1" },
-          "48%": { opacity: "0.4" },
-          "50%": { opacity: "1" },
-        },
-        ticker: {
-          "0%": { opacity: "0", transform: "translateY(-6px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
       },
       animation: {
         "pulse-ring": "pulse-ring 1.8s cubic-bezier(0.22,1,0.36,1) infinite",
-        scanline: "scanline 6s linear infinite",
-        flicker: "flicker 4s infinite",
-        ticker: "ticker 240ms ease-out",
       },
     },
   },

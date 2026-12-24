@@ -417,6 +417,33 @@ async function main() {
       check("scanner page shows the quick check", scannerPage.status === 200 && (await scannerPage.text()).includes("Quick check"), String(scannerPage.status));
     }
 
+    console.log("\nLive console");
+    {
+      const anon = await get("/api/live/feed");
+      check("live feed needs a session", anon.status === 401, String(anon.status));
+      const first = await json(await get("/api/live/feed?limit=50", { headers: A }));
+      const items = first.items ?? [];
+      check("live feed returns items newest first", Array.isArray(items) && items.length > 0 && items.every((it, i) => i === 0 || items[i - 1].createdAt >= it.createdAt), String(items.length));
+      const newest = items[0]?.createdAt ?? 0;
+      await new Promise((r) => setTimeout(r, 5));
+      const hit = await get("/.git/HEAD", { headers: { "x-forwarded-for": "198.51.100.91", "user-agent": "e2e-live-check" } });
+      check("decoy hit for the live check answers", hit.status === 200, String(hit.status));
+      const since = await json(await get(`/api/live/feed?since=${newest}`, { headers: A }));
+      const sinceItems = since.items ?? [];
+      check("live feed since cursor returns only newer events", sinceItems.length >= 1 && sinceItems.every((it) => it.createdAt > newest) && sinceItems.some((it) => it.ip === "198.51.100.91"), JSON.stringify(sinceItems.map((i) => [i.ip, i.createdAt])).slice(0, 120));
+      const stats = await json(await get("/api/live/stats", { headers: A }));
+      const full = await json(await get("/api/live/feed?limit=200", { headers: A }));
+      const hourAgo = (stats.serverTime ?? Date.now()) - 60 * 60_000;
+      const inHour = (full.items ?? []).filter((it) => it.createdAt >= hourAgo).length;
+      check("live stats count the real last hour", typeof stats.eventsLastHour === "number" && stats.eventsLastHour === inHour, `${stats.eventsLastHour} vs ${inHour}`);
+      check("live stats per minute buckets sum to the hour", Array.isArray(stats.perMinute) && stats.perMinute.length === 60 && stats.perMinute.reduce((a, b) => a + b, 0) === stats.eventsLastHour, JSON.stringify(stats.perMinute).slice(0, 80));
+      check("live stats threat level is explained", ["calm", "elevated", "critical"].includes(stats.threat?.level) && typeof stats.threat?.reason === "string" && stats.threat.reason.length > 10, JSON.stringify(stats.threat));
+      check("live stats carry the operational counters", ["eventsLast24h", "sourcesLastHour", "credentialAttempts24h", "openAlerts", "blockedIps", "decoysArmed", "topSources", "topCountries", "topDecoys", "lastEventAt"].every((k) => k in stats), Object.keys(stats).join(","));
+      check("live stats top sources include the spoofed address", Array.isArray(stats.topSources) && stats.topSources.some((s) => s.ip === "198.51.100.91"), JSON.stringify(stats.topSources).slice(0, 100));
+      const page = await get("/dashboard/live", { headers: A });
+      check("live console page renders", page.status === 200 && (await page.text()).includes("Live console"), String(page.status));
+    }
+
     console.log("\nSign-out revocation");
     {
       const before = await get("/api/events", { headers: B });
