@@ -3,23 +3,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { geoEqualEarth, geoPath, type GeoPermissibleObjects } from "d3-geo";
 import { feature } from "topojson-client";
-import type {
-  FeatureCollection,
-  Feature,
-  Geometry,
-} from "geojson";
+import type { FeatureCollection, Feature, Geometry } from "geojson";
 import type { Topology, GeometryCollection } from "topojson-specification";
-import type { FeedItemWithCoords } from "./LiveCommandCenter";
+import type { LiveFeedItem } from "@/lib/liveTypes";
+import { prefersReducedMotion } from "./format";
 
 const WIDTH = 1000;
-const HEIGHT = 500;
-const HOME = { lat: 38, lon: -97, label: "SENTINEL-CORE" };
+const HEIGHT = 480;
+const HOME = { lat: 38, lon: -97, label: "Sentinel" };
+const MAX_POINTS = 80;
 
 const SEV_COLOR: Record<string, string> = {
-  low: "#94a3b8",
-  medium: "#22d3ee",
-  high: "#ff2bd6",
-  critical: "#ff5577",
+  low: "rgb(var(--sev-low))",
+  medium: "rgb(var(--sev-medium))",
+  high: "rgb(var(--sev-high))",
+  critical: "rgb(var(--sev-critical))",
 };
 
 interface AttackPoint {
@@ -31,8 +29,6 @@ interface AttackPoint {
   org: string | null;
   x: number;
   y: number;
-  hx: number;
-  hy: number;
   idx: number;
 }
 
@@ -45,37 +41,28 @@ function curvePath(x1: number, y1: number, x2: number, y2: number): string {
   if (dist === 0) return `M ${x1} ${y1}`;
   const nx = -dy / dist;
   const ny = dx / dist;
-  const lift = Math.min(160, dist * 0.3);
-  const cx = mx + nx * lift;
-  const cy = my + ny * lift;
-  return `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
+  const lift = Math.min(140, dist * 0.28);
+  return `M ${x1} ${y1} Q ${mx + nx * lift} ${my + ny * lift} ${x2} ${y2}`;
 }
 
-export function WorldMap({
-  items,
-}: {
-  items: FeedItemWithCoords[];
-}): React.ReactElement {
+/** Real country outlines from the world atlas, one dot per located source. */
+export function WorldMap({ items }: { items: LiveFeedItem[] }): React.ReactElement {
   const [countries, setCountries] = useState<Feature<Geometry>[]>([]);
   const [hover, setHover] = useState<AttackPoint | null>(null);
+  const [animate, setAnimate] = useState(true);
 
-  // Lazy-load the world atlas TopoJSON on the client. Cached by the browser
-  // after first load. ~80KB.
   useEffect(() => {
+    setAnimate(!prefersReducedMotion());
     let alive = true;
     (async () => {
       try {
         const mod = (await import("world-atlas/countries-110m.json")) as unknown as {
           default: Topology<{ countries: GeometryCollection }>;
         };
-        const topo = mod.default;
-        const fc = feature(
-          topo,
-          topo.objects.countries,
-        ) as unknown as FeatureCollection<Geometry>;
+        const fc = feature(mod.default, mod.default.objects.countries) as unknown as FeatureCollection<Geometry>;
         if (alive) setCountries(fc.features);
       } catch {
-        /* network/atlas import failure — map will render empty land */
+        /* the map renders without land if the atlas cannot load */
       }
     })();
     return () => {
@@ -83,28 +70,26 @@ export function WorldMap({
     };
   }, []);
 
-  const projection = useMemo(
-    () =>
-      geoEqualEarth()
-        .scale(180)
-        .translate([WIDTH / 2, HEIGHT / 2]),
-    [],
-  );
+  const projection = useMemo(() => geoEqualEarth().scale(178).translate([WIDTH / 2, HEIGHT / 2 + 10]), []);
   const pathGen = useMemo(() => geoPath(projection), [projection]);
-
   const home = useMemo(() => {
     const p = projection([HOME.lon, HOME.lat]);
     return p ? { x: p[0], y: p[1] } : { x: WIDTH / 2, y: HEIGHT / 2 };
   }, [projection]);
 
-  const points: AttackPoint[] = useMemo(() => {
-    const arr: AttackPoint[] = [];
+  const points = useMemo<AttackPoint[]>(() => {
+    const out: AttackPoint[] = [];
+    const seenIp = new Set<string>();
     let i = 0;
     for (const it of items) {
       if (!it.coords) continue;
+      // One dot per address keeps a noisy scanner from painting over the map.
+      const key = it.ip ?? it.id;
+      if (seenIp.has(key)) continue;
+      seenIp.add(key);
       const xy = projection([it.coords.lon, it.coords.lat]);
       if (!xy) continue;
-      arr.push({
+      out.push({
         id: it.id,
         ip: it.ip,
         severity: it.severity,
@@ -113,49 +98,22 @@ export function WorldMap({
         org: it.geo?.org ?? null,
         x: xy[0],
         y: xy[1],
-        hx: home.x,
-        hy: home.y,
         idx: i++,
       });
-      if (arr.length >= 80) break;
+      if (out.length >= MAX_POINTS) break;
     }
-    return arr;
-  }, [items, projection, home]);
+    return out;
+  }, [items, projection]);
 
   return (
-    <div className="glass holo-border hud-frame scanlines relative h-[460px] overflow-hidden rounded-2xl">
-      <div className="flex items-center justify-between border-b border-white/5 bg-black/40 px-4 py-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-neon-cyan">
-          ▎GLOBAL ATTACK SURFACE · LIVE
-        </p>
-        <span className="font-mono text-[9px] uppercase tracking-widest text-slate-400">
-          {points.length} geo-located · home: KC-CENTRAL
+    <section className="live-card relative overflow-hidden" aria-label="Where the traffic comes from">
+      <header className="flex items-baseline justify-between border-b border-sentinel-border px-4 py-2.5">
+        <h2 className="text-[13px] font-semibold text-sentinel-fg">Where it comes from</h2>
+        <span className="text-[11px] text-sentinel-faint">
+          {points.length} located {points.length === 1 ? "address" : "addresses"} in the stream
         </span>
-      </div>
-
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="block h-[420px] w-full"
-        preserveAspectRatio="xMidYMid meet"
-      >
-        <defs>
-          <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
-            <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#0d2a3a" strokeWidth="0.5" />
-          </pattern>
-          <radialGradient id="globePulse" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="landFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#a855f7" stopOpacity="0.08" />
-          </linearGradient>
-        </defs>
-
-        <rect width={WIDTH} height={HEIGHT} fill="url(#grid)" />
-        <ellipse cx={home.x} cy={home.y} rx="220" ry="140" fill="url(#globePulse)" />
-
-        {/* Real country borders from world-atlas TopoJSON */}
+      </header>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block h-[260px] w-full sm:h-[340px] lg:h-[400px]" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of recent sources">
         <g>
           {countries.map((c, i) => {
             const d = pathGen(c as GeoPermissibleObjects);
@@ -164,9 +122,8 @@ export function WorldMap({
               <path
                 key={i}
                 d={d}
-                fill="url(#landFill)"
-                stroke="#22d3ee"
-                strokeOpacity={0.45}
+                fill="rgb(var(--s-accent) / 0.08)"
+                stroke="rgb(var(--s-accent) / 0.45)"
                 strokeWidth={0.5}
                 strokeLinejoin="round"
               />
@@ -174,112 +131,76 @@ export function WorldMap({
           })}
         </g>
 
-        {/* Attack arcs */}
         {points.map((p) => {
           const color = SEV_COLOR[p.severity] ?? SEV_COLOR.low;
-          const path = curvePath(p.x, p.y, p.hx, p.hy);
-          const dur = 2 + (p.idx % 5) * 0.4;
+          const path = curvePath(p.x, p.y, home.x, home.y);
           return (
             <g key={p.id}>
-              <path d={path} stroke={color} strokeOpacity={0.5} strokeWidth={0.8} fill="none" />
-              <circle r={1.8} fill={color}>
-                <animateMotion path={path} dur={`${dur}s`} repeatCount="indefinite" />
-              </circle>
+              <path d={path} stroke="rgb(var(--s-accent) / 0.35)" strokeWidth={0.8} fill="none" />
+              {animate && (
+                <circle r={1.6} fill="rgb(var(--s-accent))">
+                  <animateMotion path={path} dur={`${2.4 + (p.idx % 5) * 0.4}s`} repeatCount="indefinite" />
+                </circle>
+              )}
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={3}
+                r={3.2}
                 fill={color}
-                opacity={0.95}
                 onMouseEnter={() => setHover(p)}
                 onMouseLeave={() => setHover(null)}
                 style={{ cursor: "pointer" }}
               />
-              <circle cx={p.x} cy={p.y} r={5} fill={color} opacity={0.18}>
-                <animate
-                  attributeName="r"
-                  from="3"
-                  to="14"
-                  dur="2s"
-                  begin={`${(p.idx % 8) * 0.25}s`}
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="opacity"
-                  from="0.5"
-                  to="0"
-                  dur="2s"
-                  begin={`${(p.idx % 8) * 0.25}s`}
-                  repeatCount="indefinite"
-                />
-              </circle>
+              {animate && (
+                <circle cx={p.x} cy={p.y} r={5} fill={color} opacity={0.2}>
+                  <animate attributeName="r" from="3" to="13" dur="2.2s" begin={`${(p.idx % 8) * 0.25}s`} repeatCount="indefinite" />
+                  <animate attributeName="opacity" from="0.4" to="0" dur="2.2s" begin={`${(p.idx % 8) * 0.25}s`} repeatCount="indefinite" />
+                </circle>
+              )}
             </g>
           );
         })}
 
-        {/* Home base */}
         <g>
-          <circle cx={home.x} cy={home.y} r={5} fill="#22ff88" />
-          <circle
-            cx={home.x}
-            cy={home.y}
-            r={10}
-            fill="none"
-            stroke="#22ff88"
-            strokeWidth={0.8}
-            opacity={0.55}
-          >
-            <animate attributeName="r" from="6" to="28" dur="1.8s" repeatCount="indefinite" />
-            <animate attributeName="opacity" from="0.7" to="0" dur="1.8s" repeatCount="indefinite" />
-          </circle>
-          <text
-            x={home.x + 9}
-            y={home.y - 6}
-            fontFamily="JetBrains Mono, monospace"
-            fontSize="9"
-            fill="#22ff88"
-          >
-            ▌ {HOME.label}
+          <circle cx={home.x} cy={home.y} r={4.5} fill="rgb(var(--s-accent))" />
+          {animate && (
+            <circle cx={home.x} cy={home.y} r={9} fill="none" stroke="rgb(var(--s-accent))" strokeWidth={0.8} opacity={0.5}>
+              <animate attributeName="r" from="6" to="24" dur="2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" from="0.6" to="0" dur="2s" repeatCount="indefinite" />
+            </circle>
+          )}
+          <text x={home.x + 9} y={home.y - 6} fontFamily="Inter, system-ui, sans-serif" fontSize="11" fill="rgb(var(--s-fg))">
+            {HOME.label}
           </text>
         </g>
       </svg>
 
-      {/* Hover tooltip */}
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 max-w-[260px] rounded-md border border-neon-cyan/40 bg-black/85 px-3 py-2 font-mono text-[10px] text-slate-100 shadow-neon-cyan"
+          className="pointer-events-none absolute z-10 max-w-[240px] rounded-md border border-sentinel-border bg-sentinel-panel px-3 py-2 text-[11px] text-sentinel-fg shadow-raised"
           style={{
             left: `${(hover.x / WIDTH) * 100}%`,
-            top: `calc(${(hover.y / HEIGHT) * 100}% + 30px)`,
+            top: `calc(${(hover.y / HEIGHT) * 100}% + 44px)`,
             transform: "translate(-50%, 0)",
           }}
         >
-          <div className="text-neon-cyan">▌ {hover.ip ?? "unknown ip"}</div>
-          <div className="text-slate-300">
-            {[hover.city, hover.country].filter(Boolean).join(", ") || "unknown location"}
-          </div>
-          {hover.org && <div className="text-slate-400">{hover.org}</div>}
-          <div className="mt-1 uppercase" style={{ color: SEV_COLOR[hover.severity] }}>
-            severity: {hover.severity}
+          <div className="font-mono text-sentinel-accent">{hover.ip ?? "no address"}</div>
+          <div className="text-sentinel-body">{[hover.city, hover.country].filter(Boolean).join(", ") || "unknown location"}</div>
+          {hover.org && <div className="truncate text-sentinel-muted">{hover.org}</div>}
+          <div className="mt-1 capitalize" style={{ color: SEV_COLOR[hover.severity] }}>
+            {hover.severity} severity
           </div>
         </div>
       )}
 
-      <div className="absolute bottom-2 left-3 flex gap-3 font-mono text-[9px] uppercase tracking-widest">
-        <Legend color="#94a3b8" label="low" />
-        <Legend color="#22d3ee" label="medium" />
-        <Legend color="#ff2bd6" label="high" />
-        <Legend color="#ff5577" label="critical" />
+      <div className="absolute bottom-2 left-3 flex gap-3 text-[10px] text-sentinel-faint">
+        {(["low", "medium", "high", "critical"] as const).map((s) => (
+          <span key={s} className="flex items-center gap-1 capitalize">
+            <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: SEV_COLOR[s] }} />
+            {s}
+          </span>
+        ))}
       </div>
-    </div>
-  );
-}
-
-function Legend({ color, label }: { color: string; label: string }): React.ReactElement {
-  return (
-    <span className="flex items-center gap-1 text-slate-400">
-      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-      {label}
-    </span>
+    </section>
   );
 }

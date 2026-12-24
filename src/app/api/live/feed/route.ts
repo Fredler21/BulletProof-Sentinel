@@ -3,33 +3,20 @@ import { adminDb } from "@/lib/firebase/admin";
 import { getSessionUser } from "@/lib/server/session";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { cached } from "@/lib/server/cache";
+import type { LiveFeedItem } from "@/lib/liveTypes";
 import type { GeoInfo, SecurityEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export interface LiveFeedItem {
-  id: string;
-  type: SecurityEvent["type"];
-  severity: SecurityEvent["severity"];
-  ip: string | null;
-  route: string | null;
-  message: string;
-  createdAt: number;
-  projectId: string | null;
-  projectName: string | null;
-  geo: {
-    country: string | null;
-    countryCode: string | null;
-    city: string | null;
-    region: string | null;
-    org: string | null;
-    asn: string | null;
-  } | null;
-}
+export type { LiveFeedItem } from "@/lib/liveTypes";
 
-// Country-centroid fallback used only when the upstream geo provider returned
-// no precise lat/lon (rare). We prefer the real lat/lon from ipwho.is.
+const DEFAULT_LIMIT = 120;
+const MAX_LIMIT = 200;
+const SINCE_LIMIT = 100;
+
+// Country centroid fallback for the rare address whose geo lookup carried no
+// coordinates. The real lat/lon from the geo provider is preferred.
 const COUNTRY_CENTROIDS: Record<string, [number, number]> = {
   US: [38, -97], CA: [56, -106], MX: [23, -102], BR: [-10, -55], AR: [-34, -64],
   GB: [54, -2], IE: [53, -8], FR: [46, 2], DE: [51, 10], ES: [40, -4], IT: [42, 12],
@@ -53,54 +40,67 @@ function coordsFor(geo: GeoInfo | undefined): { lat: number; lon: number } | nul
   return null;
 }
 
+async function toItems(events: SecurityEvent[]): Promise<LiveFeedItem[]> {
+  const ips = events.map((e) => e.ip).filter((ip): ip is string => !!ip);
+  const geoMap = await getGeoForIps(ips);
+  return events.map((e) => {
+    const geo = e.ip ? geoMap.get(e.ip) : undefined;
+    const meta = e.metadata ?? {};
+    const projectId = typeof meta.projectId === "string" ? meta.projectId : null;
+    const projectName = typeof meta.projectName === "string" ? meta.projectName : null;
+    return {
+      id: e.id,
+      type: e.type,
+      severity: e.severity,
+      ip: e.ip,
+      route: e.route,
+      message: e.message,
+      createdAt: e.createdAt,
+      projectId,
+      projectName,
+      geo: geo
+        ? {
+            country: geo.country,
+            countryCode: geo.countryCode,
+            city: geo.city,
+            region: geo.region,
+            org: geo.org,
+            asn: geo.asn,
+          }
+        : null,
+      coords: coordsFor(geo),
+    };
+  });
+}
+
+async function readEvents(limit: number, since: number | null): Promise<SecurityEvent[]> {
+  let q = adminDb.collection("security_events").orderBy("createdAt", "desc");
+  if (since !== null) q = q.where("createdAt", ">", since);
+  const snap = await q.limit(limit).get();
+  return snap.docs.map((d) => d.data() as SecurityEvent);
+}
+
+/**
+ * The live stream. Without `since` it returns the newest `limit` events and
+ * is cached for three seconds so several open consoles share one read. With
+ * `since` (a millisecond timestamp) it returns only events recorded after
+ * that moment, newest first, straight from Firestore, so the console sees a
+ * new hit on its next poll.
+ */
 export async function GET(req: Request): Promise<NextResponse> {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "auth" }, { status: 401 });
 
   const url = new URL(req.url);
-  const limit = Math.min(Number(url.searchParams.get("limit") ?? 40), 80);
+  const rawLimit = Number(url.searchParams.get("limit") ?? DEFAULT_LIMIT);
+  const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? Math.floor(rawLimit) : DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const rawSince = url.searchParams.get("since");
+  const since = rawSince !== null && /^\d+$/.test(rawSince) ? Number(rawSince) : null;
 
-  // Cache the feed for 15s — clients poll every 8s now, so each poll mostly
-  // hits the cache. Also caps Firestore reads to ~`limit` per cache miss.
-  const items = await cached(`live:feed:${limit}`, 15_000, async () => {
-    const snap = await adminDb
-      .collection("security_events")
-      .orderBy("createdAt", "desc")
-      .limit(limit)
-      .get();
-    const events = snap.docs.map((d) => d.data() as SecurityEvent);
-    const ips = events.map((e) => e.ip).filter((ip): ip is string => !!ip);
-    const geoMap = await getGeoForIps(ips);
-
-    return events.map((e) => {
-      const geo = e.ip ? geoMap.get(e.ip) : undefined;
-      const meta = e.metadata ?? {};
-      const projectId = typeof meta.projectId === "string" ? meta.projectId : null;
-      const projectName = typeof meta.projectName === "string" ? meta.projectName : null;
-      return {
-        id: e.id,
-        type: e.type,
-        severity: e.severity,
-        ip: e.ip,
-        route: e.route,
-        message: e.message,
-        createdAt: e.createdAt,
-        projectId,
-        projectName,
-        geo: geo
-          ? {
-              country: geo.country,
-              countryCode: geo.countryCode,
-              city: geo.city,
-              region: geo.region,
-              org: geo.org,
-              asn: geo.asn,
-            }
-          : null,
-        coords: coordsFor(geo),
-      };
-    });
-  });
+  const items =
+    since !== null
+      ? await toItems(await readEvents(SINCE_LIMIT, since))
+      : await cached(`live:feed:${limit}`, 3_000, async () => toItems(await readEvents(limit, null)));
 
   return NextResponse.json({ items, serverTime: Date.now() });
 }
