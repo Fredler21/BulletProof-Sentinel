@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { once } from "node:events";
 import net from "node:net";
+import { runVulnerableTargetChecks } from "./vulnerable-target.mjs";
 
 const require = createRequire(import.meta.url);
 const NEXT_BIN = require.resolve("next/dist/bin/next");
@@ -70,6 +71,11 @@ async function main() {
       SENTINEL_ALLOWED_EMAILS: "alice@example.com,bob@example.com",
       CRON_SECRET,
       NEXT_TELEMETRY_DISABLED: "1",
+      // Lets the scanner reach the vulnerable mock site on 127.0.0.1 (fake
+      // mode only, see urlSafety.ts) and turns on automatic blocking so the
+      // auto-block checks can run.
+      SENTINEL_SCAN_ALLOW_LOOPBACK: "1",
+      AUTO_BLOCK_ENABLED: "true",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -235,7 +241,9 @@ async function main() {
 
     console.log("\nScanner guard rails");
     {
-      for (const url of ["http://127.0.0.1:1/", "http://169.254.169.254/latest/meta-data/", "http://localhost:3000", "http://10.0.0.8/"]) {
+      // 127.0.0.1 itself is allowed in this run by the test hook; every other
+      // loopback, private and internal destination must still be refused.
+      for (const url of ["http://[::1]:1/", "http://127.0.0.2/", "http://169.254.169.254/latest/meta-data/", "http://localhost:3000", "http://10.0.0.8/", "http://192.168.1.1/", "http://metadata.google.internal/"]) {
         const r = await post("/api/assets", { name: "x", url }, A);
         check(`asset ${url} is rejected`, r.status === 400, String(r.status));
       }
@@ -274,6 +282,8 @@ async function main() {
         check("unknown API key is rejected", badKey.status === 401, String(badKey.status));
       }
     }
+
+    await runVulnerableTargetChecks({ base, get, post, json, check, freePort, headers: A });
 
     console.log("\nSign-out revocation");
     {
