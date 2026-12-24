@@ -51,6 +51,9 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
   const projects: HoneypotProject[] =
     projectsResult.status === "fulfilled" ? projectsResult.value : [];
   const stats = computeStats(events, traps);
+  const degraded = [eventsResult, trapsResult, alertsResult, projectsResult].some(
+    (r) => r.status === "rejected",
+  );
 
   // Recent attacker IPs per project (from in-memory events).
   const projectAttackers = new Map<string, { ip: string; lastSeen: number }[]>();
@@ -68,39 +71,53 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">
-          Overview
-        </h1>
-        <p className="mt-1 text-sm text-sentinel-muted">
-          Real-time visibility into your monitored infrastructure.
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-headline-md text-white">Overview</h1>
+          <p className="mt-1 text-sm text-sentinel-muted">
+            What attackers touched in the last 50 events, and what needs a decision.
+          </p>
+        </div>
+        <Link href="/dashboard/live" className="btn-secondary text-xs">
+          Open live console
+        </Link>
       </div>
 
+      {degraded && (
+        <p className="rounded-md border border-sev-medium/40 bg-sev-medium/10 px-3 py-2 text-xs text-sev-medium">
+          Some data could not be loaded from Firestore. Counts below may be incomplete.
+        </p>
+      )}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total Events" value={stats.totalEvents} tone="default" icon="≡" />
+        <StatCard label="Events" value={stats.totalEvents} caption="last 50 recorded" />
         <StatCard
-          label="High Severity"
+          label="High or critical"
           value={stats.highSeverityEvents}
+          caption="need triage"
           tone="danger"
-          icon="!"
         />
-        <StatCard label="Honeypot Hits" value={stats.honeypotHits} tone="warn" icon="✧" />
-        <StatCard label="Unique IPs" value={stats.uniqueIps} tone="default" icon="◈" />
+        <StatCard
+          label="Trap hits"
+          value={stats.honeypotHits}
+          caption="all built-in decoys"
+          tone="warn"
+        />
+        <StatCard label="Distinct IPs" value={stats.uniqueIps} caption="in recent events" />
       </div>
 
       {projects.length > 0 && (
-        <Panel title="Your Honeypot Projects">
+        <Panel title="Your honeypot projects">
           <ProjectGrid projects={projects} attackers={projectAttackers} />
         </Panel>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Panel title="Recent Events" className="lg:col-span-2">
+        <Panel title="Recent events" className="lg:col-span-2" href="/dashboard/events">
           <EventTable events={events.slice(0, 12)} />
         </Panel>
-        <Panel title="Active Alerts">
+        <Panel title="Open alerts" href="/dashboard/alerts">
           <AlertList alerts={alerts} />
         </Panel>
       </div>
@@ -116,7 +133,7 @@ function ProjectGrid({
   attackers: Map<string, { ip: string; lastSeen: number }[]>;
 }): React.ReactElement {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {projects.map((p) => {
         const ips = (attackers.get(p.id) ?? [])
           .sort((a, b) => b.lastSeen - a.lastSeen)
@@ -125,40 +142,30 @@ function ProjectGrid({
           <Link
             key={p.id}
             href={`/dashboard/projects/${p.id}`}
-            className="group rounded-xl border border-sentinel-border bg-sentinel-bg/40 p-4 transition hover:border-sentinel-accent"
+            className="surface surface-hover group p-4"
           >
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-semibold text-white group-hover:text-sentinel-accent">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white group-hover:text-sentinel-accent">
                   {p.name}
                 </p>
-                <p className="text-[11px] text-sentinel-muted">
-                  {p.domain ?? "no domain"}
+                <p className="truncate font-mono text-[11px] text-sentinel-muted">
+                  {p.domain ?? "no domain set"}
                 </p>
               </div>
-              <span className="rounded-full border border-sentinel-border px-2 py-0.5 text-[10px] text-sentinel-muted">
-                {p.hits} hits
-              </span>
+              <span className="badge badge-muted">{p.hits} hits</span>
             </div>
             <div className="mt-3 space-y-1">
               {ips.length === 0 ? (
-                <p className="text-[11px] text-sentinel-muted/70">
-                  No attacker IPs in recent window.
-                </p>
+                <p className="text-[12px] text-sentinel-faint">No attacker IPs yet.</p>
               ) : (
                 ips.map((a) => (
-                  <p
-                    key={a.ip}
-                    className="font-mono text-[11px] text-slate-300"
-                  >
+                  <p key={a.ip} className="font-mono text-[12px] text-slate-300">
                     {a.ip}
                   </p>
                 ))
               )}
             </div>
-            <p className="mt-3 text-[10px] uppercase tracking-wide text-sentinel-muted group-hover:text-sentinel-accent">
-              View attackers →
-            </p>
           </Link>
         );
       })}
@@ -169,42 +176,27 @@ function ProjectGrid({
 function StatCard({
   label,
   value,
-  tone,
-  icon,
+  caption,
+  tone = "default",
 }: {
   label: string;
   value: number;
-  tone: "default" | "danger" | "warn";
-  icon: string;
+  caption: string;
+  tone?: "default" | "danger" | "warn";
 }): React.ReactElement {
   const accent =
     tone === "danger"
-      ? "text-sentinel-danger"
+      ? "text-sev-critical"
       : tone === "warn"
-        ? "text-sentinel-warn"
-        : "text-sentinel-accent";
-  const iconBg =
-    tone === "danger"
-      ? "bg-sentinel-danger/10 text-sentinel-danger"
-      : tone === "warn"
-        ? "bg-sentinel-warn/10 text-sentinel-warn"
-        : "bg-sentinel-accent/10 text-sentinel-accent";
+        ? "text-sev-medium"
+        : "text-white";
   return (
-    <div className="surface surface-hover p-4 shadow-card">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-sentinel-muted">
-          {label}
-        </p>
-        <span
-          className={`grid h-7 w-7 place-items-center rounded-lg text-xs ${iconBg}`}
-          aria-hidden
-        >
-          {icon}
-        </span>
-      </div>
-      <p className={`mt-3 text-2xl font-semibold tabular-nums ${accent}`}>
+    <div className="surface p-4">
+      <p className="text-[12px] font-medium text-sentinel-muted">{label}</p>
+      <p className={`mt-2 font-mono text-[28px] font-medium leading-none tabular-nums ${accent}`}>
         {value.toLocaleString()}
       </p>
+      <p className="mt-2 text-[11px] text-sentinel-faint">{caption}</p>
     </div>
   );
 }
@@ -213,17 +205,22 @@ function Panel({
   title,
   children,
   className,
+  href,
 }: {
   title: string;
   children: React.ReactNode;
   className?: string;
+  href?: string;
 }): React.ReactElement {
   return (
-    <section className={`surface shadow-card ${className ?? ""}`}>
-      <header className="flex items-center justify-between border-b border-sentinel-border px-5 py-3.5">
-        <h2 className="text-[13px] font-semibold tracking-tight text-white">
-          {title}
-        </h2>
+    <section className={`surface ${className ?? ""}`}>
+      <header className="flex items-center justify-between border-b border-sentinel-border px-5 py-3">
+        <h2 className="text-title-md text-white">{title}</h2>
+        {href && (
+          <Link href={href} className="text-[12px] font-medium text-sentinel-accent hover:underline">
+            View all
+          </Link>
+        )}
       </header>
       <div className="p-5">{children}</div>
     </section>
@@ -237,13 +234,18 @@ function EventTable({
 }): React.ReactElement {
   if (events.length === 0) {
     return (
-      <p className="text-sm text-sentinel-muted">No events recorded yet.</p>
+      <div className="py-6 text-center">
+        <p className="text-sm text-slate-200">No events yet.</p>
+        <p className="mt-1 text-xs text-sentinel-muted">
+          Visit a decoy such as /wp-login.php from another browser to see one appear here.
+        </p>
+      </div>
     );
   }
   return (
     <div className="-mx-5 -mb-5 overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="text-[10px] uppercase tracking-wider text-sentinel-faint">
+        <thead className="text-[11px] text-sentinel-faint">
           <tr className="border-b border-sentinel-border">
             <th className="px-5 py-2 font-medium">Time</th>
             <th className="px-2 py-2 font-medium">Severity</th>
@@ -252,22 +254,20 @@ function EventTable({
             <th className="px-5 py-2 font-medium">Message</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-sentinel-border/50">
+        <tbody className="divide-y divide-sentinel-border/60">
           {events.map((e) => (
-            <tr key={e.id} className="transition-colors hover:bg-white/[0.02]">
-              <td className="whitespace-nowrap px-5 py-2.5 text-xs text-sentinel-muted">
+            <tr key={e.id} className="transition-colors hover:bg-sentinel-panelHover/50">
+              <td className="whitespace-nowrap px-5 py-2.5 font-mono text-[11px] text-sentinel-muted">
                 <TimeAgo timestamp={e.createdAt} />
               </td>
               <td className="px-2 py-2.5">
                 <SeverityBadge severity={e.severity as ThreatSeverity} />
               </td>
-              <td className="px-2 py-2.5 font-mono text-[11px] text-slate-300">
-                {e.type}
+              <td className="px-2 py-2.5 font-mono text-[12px] text-slate-300">{e.type}</td>
+              <td className="px-2 py-2.5 font-mono text-[12px] text-sentinel-accent">
+                {e.ip ?? "n/a"}
               </td>
-              <td className="px-2 py-2.5 font-mono text-[11px] text-slate-300">
-                {e.ip ?? "—"}
-              </td>
-              <td className="max-w-0 truncate px-5 py-2.5 text-slate-200">
+              <td className="max-w-0 truncate px-5 py-2.5 text-[13px] text-slate-200">
                 {e.message}
               </td>
             </tr>
@@ -284,27 +284,32 @@ function AlertList({
   alerts: AlertItem[];
 }): React.ReactElement {
   if (alerts.length === 0) {
-    return <p className="text-sm text-sentinel-muted">No active alerts.</p>;
+    return (
+      <div className="py-6 text-center">
+        <p className="text-sm text-slate-200">No open alerts.</p>
+        <p className="mt-1 text-xs text-sentinel-muted">
+          High and critical events create alerts automatically.
+        </p>
+      </div>
+    );
   }
   return (
-    <ul className="space-y-2.5">
+    <ul className="space-y-2">
       {alerts.map((a) => (
-        <li
-          key={a.id}
-          className="rounded-lg border border-sentinel-border bg-sentinel-bg/40 p-3 transition-colors hover:border-sentinel-borderStrong"
-        >
-          <div className="flex items-center justify-between">
-            <SeverityBadge severity={a.severity} />
-            <span className="text-[11px] text-sentinel-faint">
-              <TimeAgo timestamp={a.createdAt} />
-            </span>
-          </div>
-          <p className="mt-2 text-[13px] leading-snug text-slate-100">
-            {a.title}
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-sentinel-faint">
-            {a.source}
-          </p>
+        <li key={a.id}>
+          <Link
+            href={`/dashboard/alerts/${a.id}`}
+            className="surface-hover block rounded-md border border-sentinel-border bg-sentinel-bg/60 p-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <SeverityBadge severity={a.severity} />
+              <span className="font-mono text-[11px] text-sentinel-faint">
+                <TimeAgo timestamp={a.createdAt} />
+              </span>
+            </div>
+            <p className="mt-2 text-[13px] leading-snug text-slate-100">{a.title}</p>
+            <p className="mt-1 truncate font-mono text-[11px] text-sentinel-faint">{a.source}</p>
+          </Link>
         </li>
       ))}
     </ul>

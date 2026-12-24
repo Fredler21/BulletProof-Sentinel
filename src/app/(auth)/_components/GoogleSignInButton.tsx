@@ -2,8 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { firebaseAuth } from "@/lib/firebase/client";
+import {
+  firebaseErrorMessage,
+  nextFromLocation,
+  sessionErrorMessage,
+  startSession,
+} from "@/lib/authClient";
 
 const provider = new GoogleAuthProvider();
 
@@ -25,17 +31,22 @@ export function GoogleSignInButton({
       const isNew =
         signup ||
         cred.user.metadata.creationTime === cred.user.metadata.lastSignInTime;
-      const res = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ idToken, signup: isNew }),
-      });
-      if (!res.ok) throw new Error("Failed to start session");
-      router.replace("/dashboard");
+      const session = await startSession(idToken, isNew);
+      if (!session.ok) {
+        if (
+          isNew &&
+          (session.code === "signup_closed" || session.code === "email_not_allowed")
+        ) {
+          await cred.user.delete().catch(() => undefined);
+        }
+        await signOut(firebaseAuth).catch(() => undefined);
+        setError(sessionErrorMessage(session.code));
+        return;
+      }
+      router.replace(nextFromLocation());
       router.refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Google sign-in failed";
-      setError(msg);
+      setError(firebaseErrorMessage(err, "Google sign-in failed."));
     } finally {
       setLoading(false);
     }
@@ -47,13 +58,16 @@ export function GoogleSignInButton({
         type="button"
         onClick={onClick}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-sentinel-border bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60"
+        className="btn-secondary w-full"
       >
         <GoogleIcon />
         {loading ? "Connecting…" : "Continue with Google"}
       </button>
       {error && (
-        <p className="rounded-md border border-sentinel-danger/40 bg-sentinel-danger/10 px-3 py-2 text-xs text-sentinel-danger">
+        <p
+          role="alert"
+          className="rounded-md border border-sev-critical/40 bg-sev-critical/10 px-3 py-2 text-xs text-sev-critical"
+        >
           {error}
         </p>
       )}
