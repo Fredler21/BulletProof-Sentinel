@@ -126,6 +126,18 @@ Super Admins change roles from the User Roles page. Nobody can change their own 
 
 The decoys live on the paths scanners try first: `/admin`, `/wp-login.php`, `/.env`, `/.git/config`, `/phpmyadmin`, `/actuator/env`, `/graphql`, `/backup.sql` and more (see `src/lib/honeypotPaths.ts`).
 
+Seven built-in traps are registered on first run and show up on the Honeypots page with their own hit counters:
+
+* Fake Admin Portal at `/admin`, `/administrator`, `/login.php` and friends. A believable admin sign-in that records every credential pair tried.
+* Hidden WP Path at `/wp-login.php` and `/wp-admin`. A WordPress login for brute force bots.
+* WordPress XML-RPC at `/xmlrpc.php`. Answers exactly like WordPress and reads the username out of `wp.getUsersBlogs` and `system.multicall` payloads, which is how most WordPress brute forcing happens today.
+* Database Admin Login at `/phpmyadmin`, `/pma`, `/mysql` and `/dbadmin`. A phpMyAdmin sign-in that captures database credential attempts.
+* File Upload Trap at `/upload.php`, `/upload` and `/api/upload`. Accepts the file, records its name, size and SHA-256, throws the content away and reports a critical webshell drop attempt.
+* Fake API Endpoint at `/api/honeypot/v1/users`. Returns realistic database errors.
+* Decoy Files and Probes. Leaked looking `.env`, `.git`, config, backup, actuator and GraphQL responses on 25 scanner paths.
+
+`/robots.txt` is a bait trail: it disallows the decoy paths, so honest crawlers stay away while anyone mining robots.txt for hidden areas walks straight into them.
+
 * Playful mode (default): decoys taunt the visitor and announce the trap with `X-Sentinel-*` headers. Good for demos.
 * Stealth mode (`HONEYPOT_STEALTH=true`): decoys look like real leaked files and real error pages, with no Sentinel branding anywhere. Use this in production so an attacker cannot tell they were caught.
 

@@ -91,7 +91,7 @@ interface ExplainJson {
 }
 
 function stubExplain(event: SecurityEvent): ThreatExplanation {
-  const isHoneypot = event.type === "honeypot.trigger";
+  const isHoneypot = event.type.startsWith("honeypot.");
   const isAuthFail = event.type === "auth.login.failure";
   return {
     eventId: event.id,
