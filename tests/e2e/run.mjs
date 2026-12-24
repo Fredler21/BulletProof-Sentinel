@@ -142,7 +142,9 @@ async function main() {
       check("/.env carries no app CSP", env.headers.get("content-security-policy") === null);
       check("/.env marks the trap (playful mode)", env.headers.get("x-sentinel-trap") === "1");
       const wp = await get("/wp-login.php");
-      check("/wp-login.php renders the fake WordPress form", wp.status === 200 && (await wp.text()).includes("WordPress"), String(wp.status));
+      const wpText = await wp.text();
+      check("/wp-login.php renders the fake WordPress form", wp.status === 200 && wpText.includes("WordPress"), String(wp.status));
+      check("/wp-login.php never carries the product name in its title", /<title>Log In[^<]*WordPress<\/title>/.test(wpText) && !/<title>[^<]*Sentinel/i.test(wpText), (wpText.match(/<title>[^<]*<\/title>/) || [""])[0]);
       const admin = await get("/admin");
       check("/admin renders the fake admin console", admin.status === 200 && (await admin.text()).includes("Admin Console"), String(admin.status));
       const users = await get("/api/honeypot/v1/users");
