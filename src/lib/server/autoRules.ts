@@ -20,6 +20,16 @@ interface IpActivity {
   lastUpdated: number;
 }
 
+function isLoopback(ip: string): boolean {
+  const v = ip.toLowerCase();
+  return (
+    v.startsWith("127.") ||
+    v === "::1" ||
+    v.startsWith("::ffff:127.") ||
+    v === "::"
+  );
+}
+
 function sanitizeIpId(ip: string): string {
   return ip.replace(/[^a-zA-Z0-9]/g, "_");
 }
@@ -50,6 +60,9 @@ async function saveActivity(activity: IpActivity): Promise<void> {
 
 export async function applyAutoRules(event: SecurityEvent): Promise<void> {
   if (!event.ip) return;
+  // A loopback address means the real client IP is unknown (no proxy header
+  // trusted). Blocking it would block everyone, so never do it automatically.
+  if (isLoopback(event.ip)) return;
   // Beacons may carry an IP chosen by the caller (metadata.ipSource =
   // "reported"). Never let that value drive an automatic block.
   if (event.metadata?.ipSource === "reported") return;

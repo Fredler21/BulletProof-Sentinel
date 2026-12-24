@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
 import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import { applyAutoRules } from "@/lib/server/autoRules";
-import { cached } from "@/lib/server/cache";
+import { cached, invalidatePrefix } from "@/lib/server/cache";
 import { getOrdered } from "@/lib/server/firestoreQuery";
 import { notifyAlert } from "@/lib/server/notify";
 import {
@@ -84,6 +84,9 @@ export async function recordSecurityEvent(
     // TTL policy on security_events.expiresAt in the Firebase console).
     const expiresAt = Timestamp.fromMillis(now + 30 * 24 * 60 * 60 * 1000);
     await doc.set({ ...event, expiresAt });
+    // The lists are cached to absorb dashboard reloads; a write must not
+    // leave the operator looking at a stale list for the cache lifetime.
+    invalidatePrefix("events:");
   } catch (err) {
     if (isQuotaError(err)) {
       markQuotaExceeded();
@@ -179,6 +182,7 @@ async function createAlertFromEvent(event: SecurityEvent): Promise<AlertItem> {
     notesCount: 0,
   };
   await doc.set(alert);
+  invalidatePrefix("alerts:");
   return alert;
 }
 
