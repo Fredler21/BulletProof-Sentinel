@@ -11,6 +11,12 @@ import type { AlertStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+const VALID_STATUS: ReadonlyArray<AlertStatus> = ["open", "investigating", "resolved"];
+
+function isAlertStatus(v: unknown): v is AlertStatus {
+  return typeof v === "string" && (VALID_STATUS as string[]).includes(v);
+}
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -44,13 +50,21 @@ export async function PATCH(
   }
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as {
-    status?: AlertStatus;
+    status?: unknown;
     assignToMe?: boolean;
     unassign?: boolean;
     acknowledge?: boolean;
   };
 
-  if (body.status) {
+  if (body.status !== undefined && !isAlertStatus(body.status)) {
+    return NextResponse.json({ error: "invalid_status" }, { status: 400 });
+  }
+  const existing = await getAlert(id);
+  if (!existing) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  if (isAlertStatus(body.status)) {
     await setAlertStatus(id, body.status);
   }
   if (body.assignToMe) {

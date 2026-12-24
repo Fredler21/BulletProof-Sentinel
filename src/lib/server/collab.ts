@@ -1,4 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
+import { getOrdered } from "@/lib/server/firestoreQuery";
 import type { AlertItem, AlertNote, AlertStatus } from "@/lib/types";
 
 const ALERTS = "alerts";
@@ -57,13 +58,11 @@ export async function addNote(input: AddNoteInput): Promise<AlertNote> {
 }
 
 export async function listNotes(alertId: string): Promise<AlertNote[]> {
-  const snap = await adminDb
-    .collection(NOTES)
-    .where("alertId", "==", alertId)
-    // Safety bound so a single alert can't trigger an unbounded read.
-    .limit(500)
-    .get();
-  return snap.docs
-    .map((d) => d.data() as AlertNote)
-    .sort((a, b) => a.createdAt - b.createdAt);
+  // Composite index: alert_notes (alertId ASC, createdAt ASC).
+  return getOrdered<AlertNote>(
+    adminDb.collection(NOTES).where("alertId", "==", alertId),
+    "createdAt",
+    "asc",
+    500,
+  );
 }

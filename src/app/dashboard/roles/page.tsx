@@ -1,11 +1,12 @@
-import { requireRole, listAllRoles, ROLE_LABEL } from "@/lib/server/roles";
+import { listAllRoles, ROLE_LABEL } from "@/lib/server/roles";
+import { requirePageRole } from "@/lib/server/pageGuards";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
 import { RoleSelect } from "@/app/dashboard/roles/_components/RoleSelect";
 
 export const dynamic = "force-dynamic";
 
 export default async function RolesPage(): Promise<React.ReactElement> {
-  const me = await requireRole("super-admin");
+  const me = await requirePageRole("super-admin");
   const roles = await listAllRoles();
 
   return (

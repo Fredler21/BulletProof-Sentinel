@@ -30,6 +30,7 @@ export interface HoneypotTrap {
   description: string;
   createdAt: number;
   hits: number;
+  lastHitAt?: number | null;
 }
 
 export interface AlertItem {
@@ -71,6 +72,15 @@ export interface Asset {
   lastScanAt: number | null;
   lastScore: number | null;
   lastSeverity: ThreatSeverity | null;
+  /**
+   * Ownership verification. Unverified assets only get passive checks
+   * (TLS, headers, cookies); the sensitive-path probes run once the owner has
+   * proven control of the host via a DNS TXT record or a well-known file.
+   */
+  verified?: boolean;
+  verificationToken?: string | null;
+  verifiedAt?: number | null;
+  verifiedVia?: "dns" | "http" | null;
 }
 
 export type FindingCategory =

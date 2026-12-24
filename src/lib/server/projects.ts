@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { cached } from "@/lib/server/cache";
+import { getOrdered } from "@/lib/server/firestoreQuery";
 import { isQuotaError, shouldDoAuxWrite } from "@/lib/server/quotaGuard";
 import type { HoneypotProject } from "@/lib/types";
 
@@ -48,17 +49,15 @@ export async function createProject(
 export async function listProjectsForUser(
   ownerUid: string,
 ): Promise<HoneypotProject[]> {
-  return cached(`projects:user:${ownerUid}`, 60_000, async () => {
-    const snap = await adminDb
-      .collection(COL)
-      .where("ownerUid", "==", ownerUid)
-      // Safety bound against unbounded reads for a single owner.
-      .limit(500)
-      .get();
-    return snap.docs
-      .map((d) => d.data() as HoneypotProject)
-      .sort((a, b) => b.createdAt - a.createdAt);
-  });
+  return cached(`projects:user:${ownerUid}`, 60_000, () =>
+    // Composite index: honeypot_projects (ownerUid ASC, createdAt DESC).
+    getOrdered<HoneypotProject>(
+      adminDb.collection(COL).where("ownerUid", "==", ownerUid),
+      "createdAt",
+      "desc",
+      500,
+    ),
+  );
 }
 
 export async function findProjectById(

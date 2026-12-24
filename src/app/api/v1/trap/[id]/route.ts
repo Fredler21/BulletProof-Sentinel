@@ -4,17 +4,20 @@ import { bumpProjectHits, findProjectById } from "@/lib/server/projects";
 import { isIpBlocked } from "@/lib/server/blocklist";
 import { shouldRecordHoneypotHit } from "@/lib/server/quotaGuard";
 import { getRequestIp, getRequestUserAgent } from "@/lib/server/request";
+import { isStealthMode } from "@/lib/server/honeypotMode";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const HTML_HEADERS: Record<string, string> = {
-  "Content-Type": "text/html; charset=utf-8",
-  "X-Sentinel-Trap": "1",
-  "X-Powered-By": "WordPress 5.8",
-  "Cache-Control": "no-store",
-  "Access-Control-Allow-Origin": "*",
-};
+function htmlHeaders(): Record<string, string> {
+  return {
+    "Content-Type": "text/html; charset=utf-8",
+    "X-Powered-By": "WordPress 5.8",
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "*",
+    ...(isStealthMode() ? {} : { "X-Sentinel-Trap": "1" }),
+  };
+}
 
 function escapeHtml(s: string): string {
   return s
@@ -156,7 +159,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     brand: project.name || "Site Admin",
     errored,
   });
-  return new NextResponse(html, { status: 200, headers: HTML_HEADERS });
+  return new NextResponse(html, { status: 200, headers: htmlHeaders() });
 }
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -189,8 +192,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const url = new URL(`/api/v1/trap/${id}?err=1`, req.url);
   const res = NextResponse.redirect(url, { status: 303 });
-  res.headers.set("X-Sentinel-Trap", "1");
-  res.headers.set("X-Sentinel-Notice", "Logged. Sentinel AI is watching.");
+  if (!isStealthMode()) {
+    res.headers.set("X-Sentinel-Trap", "1");
+    res.headers.set("X-Sentinel-Notice", "Logged. Sentinel AI is watching.");
+  }
   return res;
 }
 

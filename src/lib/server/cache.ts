@@ -9,27 +9,53 @@ interface Entry<T> {
 }
 
 const store = new Map<string, Entry<unknown>>();
+const MAX_ENTRIES = 500;
+
+function trim(): void {
+  if (store.size <= MAX_ENTRIES) return;
+  const first = store.keys().next().value;
+  if (first !== undefined) store.delete(first);
+}
+
+export function getCached<T>(key: string): T | undefined {
+  const hit = store.get(key);
+  if (!hit) return undefined;
+  if (hit.expiresAt <= Date.now()) {
+    store.delete(key);
+    return undefined;
+  }
+  return hit.value as T;
+}
+
+export function setCached<T>(key: string, value: T, ttlMs: number): void {
+  store.set(key, { value, expiresAt: Date.now() + ttlMs });
+  trim();
+}
 
 export async function cached<T>(
   key: string,
   ttlMs: number,
   fetcher: () => Promise<T>,
 ): Promise<T> {
-  const now = Date.now();
-  const hit = store.get(key);
-  if (hit && hit.expiresAt > now) {
-    return hit.value as T;
-  }
+  const hit = getCached<T>(key);
+  if (hit !== undefined) return hit;
   const value = await fetcher();
-  store.set(key, { value, expiresAt: now + ttlMs });
-  // Cap size to avoid leaks across many cache keys.
-  if (store.size > 200) {
-    const first = store.keys().next().value;
-    if (first !== undefined) store.delete(first);
-  }
+  setCached(key, value, ttlMs);
   return value;
 }
 
 export function invalidate(key: string): void {
   store.delete(key);
+}
+
+/** Drop every key that starts with the prefix (e.g. "events:"). */
+export function invalidatePrefix(prefix: string): void {
+  for (const k of store.keys()) {
+    if (k.startsWith(prefix)) store.delete(k);
+  }
+}
+
+/** Test helper: clear the whole cache. */
+export function clearCache(): void {
+  store.clear();
 }

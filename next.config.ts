@@ -1,59 +1,44 @@
 import type { NextConfig } from "next";
+import { DECOY_PATHS, FAKE_LOGIN_REWRITES } from "./src/lib/honeypotPaths";
 
-// Paths that look like an admin login in a browser → render the fake
-// admin/WordPress login page so the attacker sees a convincing form.
-const FAKE_LOGIN_REWRITES: Array<{ source: string; destination: string }> = [
-  { source: "/admin", destination: "/honeypot/admin" },
-  { source: "/admin/login", destination: "/honeypot/admin" },
-  { source: "/admin.php", destination: "/honeypot/admin" },
-  { source: "/administrator", destination: "/honeypot/admin" },
-  { source: "/login.php", destination: "/honeypot/admin" },
-  { source: "/manager/html", destination: "/honeypot/admin" },
-  { source: "/wp-admin", destination: "/honeypot/wp-login" },
-  { source: "/wp-admin/setup-config.php", destination: "/honeypot/wp-login" },
-  { source: "/wp-login.php", destination: "/honeypot/wp-login" },
-];
+const isProd = process.env.NODE_ENV === "production";
 
-// Paths that look like config files, API probes, or scanner targets →
-// route to the decoy responder which returns realistic-looking fake content.
-const DECOY_REWRITES = [
-  "/.env",
-  "/.env.local",
-  "/.env.production",
-  "/.env.backup",
-  "/.git/config",
-  "/.git/HEAD",
-  "/wp-config.php",
-  "/wp-config.php.bak",
-  "/phpmyadmin",
-  "/phpmyadmin/index.php",
-  "/pma",
-  "/server-status",
-  "/actuator",
-  "/actuator/env",
-  "/actuator/health",
-  "/graphql",
-  "/api/graphql",
-  "/.aws/credentials",
-  "/credentials.json",
-  "/config.json",
-  "/config.yaml",
-  "/backup.sql",
-  "/backup.zip",
-  "/db.sql",
-  "/api/v1/login",
-  "/api/v1/auth",
-  "/api/v1/users",
-  "/api/admin",
-  "/cgi-bin/luci",
+// Static security headers for every response. The Content-Security-Policy is
+// added per request in src/middleware.ts because it carries a nonce.
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  ...(isProd
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]
+    : []),
 ];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Never advertise the framework; decoys set their own X-Powered-By.
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/(.*)", headers: SECURITY_HEADERS }];
+  },
   async rewrites() {
     return [
-      ...FAKE_LOGIN_REWRITES,
-      ...DECOY_REWRITES.map((source) => ({
+      // Paths that look like an admin login in a browser → render the fake
+      // admin/WordPress login page so the attacker sees a convincing form.
+      ...FAKE_LOGIN_REWRITES.map((r) => ({ ...r })),
+      // Paths that look like config files, API probes, or scanner targets →
+      // route to the decoy responder which returns realistic-looking content.
+      ...DECOY_PATHS.map((source) => ({
         source,
         destination: `/api/honeypot/decoy${source}`,
       })),

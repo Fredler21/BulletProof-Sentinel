@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAsset, listAssets } from "@/lib/server/assets";
 import { requireSessionUser } from "@/lib/server/session";
+import { checkRateLimit } from "@/lib/server/quotaGuard";
+import { UnsafeUrlError } from "@/lib/server/urlSafety";
 
 export const dynamic = "force-dynamic";
 
@@ -21,24 +23,35 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   }
-  let body: { name?: string; url?: string };
+  const limit = checkRateLimit("assets:create", user.uid, 20, 60_000);
+  if (!limit.allow) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } },
+    );
+  }
+  let body: { name?: unknown; url?: unknown };
   try {
-    body = (await req.json()) as { name?: string; url?: string };
+    body = (await req.json()) as { name?: unknown; url?: unknown };
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
-  if (!body.url) {
+  if (typeof body.url !== "string" || !body.url.trim()) {
     return NextResponse.json({ error: "missing_url" }, { status: 400 });
   }
   try {
     const asset = await createAsset({
       ownerUid: user.uid,
-      name: body.name ?? "",
+      name: typeof body.name === "string" ? body.name : "",
       url: body.url,
     });
-    return NextResponse.json({ asset });
+    return NextResponse.json({ asset }, { status: 201 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Could not create asset";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    if (err instanceof UnsafeUrlError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    // eslint-disable-next-line no-console
+    console.error("[assets] create failed", err);
+    return NextResponse.json({ error: "Could not create asset" }, { status: 500 });
   }
 }

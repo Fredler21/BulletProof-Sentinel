@@ -50,6 +50,9 @@ async function saveActivity(activity: IpActivity): Promise<void> {
 
 export async function applyAutoRules(event: SecurityEvent): Promise<void> {
   if (!event.ip) return;
+  // Beacons may carry an IP chosen by the caller (metadata.ipSource =
+  // "reported"). Never let that value drive an automatic block.
+  if (event.metadata?.ipSource === "reported") return;
   // Auto-blocking is OFF by default. Set AUTO_BLOCK_ENABLED=true to re-enable.
   // When disabled we skip ALL Firestore reads/writes here to protect quota —
   // the dashboard already shows attacker behaviour from the events themselves.

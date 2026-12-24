@@ -110,6 +110,55 @@ export function shouldDoAuxWrite(key: string, ttlMs = 60_000): boolean {
 }
 
 /**
+ * Generic fixed-window rate limiter for authenticated or keyed endpoints
+ * (login attempts per IP, AI calls per user, beacons per project). Per
+ * instance, like everything else here; good enough to stop a single client
+ * from burning OpenAI credits or Firestore writes.
+ */
+const limiterMap = new Map<string, RateEntry>();
+const LIMITER_MAX_ENTRIES = 10_000;
+
+export interface RateLimitResult {
+  allow: boolean;
+  remaining: number;
+  retryAfterSec: number;
+}
+
+export function checkRateLimit(
+  bucket: string,
+  key: string,
+  max: number,
+  windowMs: number,
+): RateLimitResult {
+  const now = Date.now();
+  const k = `${bucket}|${key}`;
+  const entry = limiterMap.get(k);
+  if (!entry || now - entry.windowStart > windowMs) {
+    limiterMap.set(k, { windowStart: now, count: 1 });
+    evictIfNeeded(limiterMap, LIMITER_MAX_ENTRIES);
+    return { allow: true, remaining: max - 1, retryAfterSec: 0 };
+  }
+  if (entry.count >= max) {
+    return {
+      allow: false,
+      remaining: 0,
+      retryAfterSec: Math.max(1, Math.ceil((entry.windowStart + windowMs - now) / 1000)),
+    };
+  }
+  entry.count += 1;
+  return { allow: true, remaining: max - entry.count, retryAfterSec: 0 };
+}
+
+/** Test helper: reset every in-memory limiter and dedupe table. */
+export function resetQuotaGuards(): void {
+  dedupeMap.clear();
+  rateMap.clear();
+  auxThrottle.clear();
+  limiterMap.clear();
+  quotaTrippedAt = 0;
+}
+
+/**
  * Returns true when the given error looks like a Firestore quota / rate-limit
  * failure (RESOURCE_EXHAUSTED, code 8, or message contains "Quota exceeded").
  */

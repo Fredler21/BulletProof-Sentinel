@@ -1,13 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isIP } from "node:net";
 import { recordSecurityEvent } from "@/lib/server/events";
 import { bumpProjectHits, findProjectByApiKey } from "@/lib/server/projects";
 import { isIpBlocked } from "@/lib/server/blocklist";
-import { shouldRecordHoneypotHit } from "@/lib/server/quotaGuard";
+import { checkRateLimit, shouldRecordHoneypotHit } from "@/lib/server/quotaGuard";
 import { getRequestIp, getRequestUserAgent } from "@/lib/server/request";
 import type { BeaconPayload, ThreatSeverity } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Events per project per minute, across all source IPs. Stops one leaked
+// embed key from flooding the dashboard or burning Firestore writes.
+const PROJECT_EVENTS_PER_MIN = 120;
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -42,7 +47,7 @@ export async function OPTIONS(): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   const apiKey = readApiKey(req);
-  if (!apiKey) {
+  if (!apiKey || !apiKey.startsWith("bps_") || apiKey.length > 128) {
     return withCors(
       NextResponse.json(
         { ok: false, error: "missing_api_key" },
@@ -57,6 +62,21 @@ export async function POST(req: NextRequest): Promise<Response> {
       NextResponse.json(
         { ok: false, error: "invalid_api_key" },
         { status: 401 },
+      ),
+    );
+  }
+
+  const projectLimit = checkRateLimit(
+    "beacon:project",
+    project.id,
+    PROJECT_EVENTS_PER_MIN,
+    60_000,
+  );
+  if (!projectLimit.allow) {
+    return withCors(
+      NextResponse.json(
+        { ok: false, error: "rate_limited" },
+        { status: 429, headers: { "Retry-After": String(projectLimit.retryAfterSec) } },
       ),
     );
   }
@@ -83,7 +103,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const ip = (body.ip ?? getRequestIp(req))?.toString().slice(0, 64) ?? null;
+  // A server-side integration may forward the real visitor IP; a browser
+  // snippet cannot know it. Accept a reported IP only when it parses, and tag
+  // the event so automatic blocking never acts on a value the caller chose.
+  const reported =
+    typeof body.ip === "string" && isIP(body.ip.trim()) ? body.ip.trim() : null;
+  const connectionIp = getRequestIp(req);
+  const ip = reported ?? connectionIp;
   if (await isIpBlocked(ip)) {
     return withCors(
       NextResponse.json(
@@ -132,6 +158,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     projectName: project.name,
     projectDomain: project.domain,
     embedded: true,
+    ipSource: reported ? "reported" : "connection",
+    ...(reported && connectionIp ? { reporterIp: connectionIp } : {}),
     method: body.method ? String(body.method).slice(0, 10) : "POST",
     ...(username ? { username } : {}),
     ...(passwordLength ? { passwordLength } : {}),

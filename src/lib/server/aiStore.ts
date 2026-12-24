@@ -1,4 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
+import { getOrdered } from "@/lib/server/firestoreQuery";
 import type {
   IncidentReport,
   SecurityEvent,
@@ -33,16 +34,13 @@ export async function listReports(
   ownerUid: string,
   limit = 25,
 ): Promise<IncidentReport[]> {
-  const snap = await adminDb
-    .collection(REPORTS)
-    .where("ownerUid", "==", ownerUid)
-    // Safety bound before the in-memory sort/slice to `limit`.
-    .limit(500)
-    .get();
-  return snap.docs
-    .map((d) => d.data() as IncidentReport)
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, limit);
+  // Composite index: ai_reports (ownerUid ASC, createdAt DESC).
+  return getOrdered<IncidentReport>(
+    adminDb.collection(REPORTS).where("ownerUid", "==", ownerUid),
+    "createdAt",
+    "desc",
+    limit,
+  );
 }
 
 export async function getReport(

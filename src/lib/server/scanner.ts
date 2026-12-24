@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import tls from "node:tls";
+import { isIP } from "node:net";
 import { adminDb } from "@/lib/firebase/admin";
+import { assertPublicHttpUrl, UnsafeUrlError } from "@/lib/server/urlSafety";
 import type {
   Asset,
   ScanFinding,
@@ -33,6 +36,8 @@ async function safeFetch(url: string, method: "GET" | "HEAD"): Promise<RawRespon
     res.headers.forEach((v, k) => {
       headers[k.toLowerCase()] = v;
     });
+    // Drain the body so the socket is released.
+    await res.arrayBuffer().catch(() => undefined);
     return { status: res.status, headers, ok: res.ok };
   } catch {
     return { status: null, headers: {}, ok: false };
@@ -74,9 +79,9 @@ function totalScore(findings: ScanFinding[]): number {
   return Math.min(100, sum);
 }
 
-// --- Header analyzers ---
+// --- Header analyzers (exported for unit tests) ---
 
-function analyzeTls(url: URL, findings: ScanFinding[]): void {
+export function analyzeTls(url: URL, findings: ScanFinding[]): void {
   if (url.protocol !== "https:") {
     add(findings, {
       category: "tls",
@@ -90,7 +95,18 @@ function analyzeTls(url: URL, findings: ScanFinding[]): void {
   }
 }
 
-function analyzeSecurityHeaders(
+/** Parse a CSP header into directive → source list. */
+export function parseCsp(csp: string): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const part of csp.split(";")) {
+    const tokens = part.trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+    map.set(tokens[0].toLowerCase(), tokens.slice(1).map((t) => t.toLowerCase()));
+  }
+  return map;
+}
+
+export function analyzeSecurityHeaders(
   headers: Record<string, string>,
   findings: ScanFinding[],
 ): void {
@@ -118,15 +134,24 @@ function analyzeSecurityHeaders(
       recommendation:
         "Add a Content-Security-Policy header tailored to your app (start in Report-Only mode).",
     });
-  } else if (csp.includes("unsafe-inline") || csp.includes("unsafe-eval")) {
-    add(findings, {
-      category: "header",
-      title: "Weak Content-Security-Policy",
-      detail: `CSP allows ${csp.includes("unsafe-inline") ? "'unsafe-inline'" : "'unsafe-eval'"}.`,
-      severity: "medium",
-      score: 5,
-      recommendation: "Remove unsafe-inline/unsafe-eval; use nonces or hashes for scripts.",
-    });
+  } else {
+    // Only script execution matters for XSS; 'unsafe-inline' on style-src is
+    // common and low risk, so judge script-src (falling back to default-src).
+    const directives = parseCsp(csp);
+    const scriptSrc = directives.get("script-src") ?? directives.get("default-src") ?? [];
+    const hasNonceOrHash = scriptSrc.some((s) => s.startsWith("'nonce-") || s.startsWith("'sha"));
+    const unsafeInline = scriptSrc.includes("'unsafe-inline'") && !hasNonceOrHash;
+    const unsafeEval = scriptSrc.includes("'unsafe-eval'");
+    if (unsafeInline || unsafeEval) {
+      add(findings, {
+        category: "header",
+        title: "Weak Content-Security-Policy",
+        detail: `script-src allows ${unsafeInline ? "'unsafe-inline'" : "'unsafe-eval'"}.`,
+        severity: "medium",
+        score: 5,
+        recommendation: "Remove unsafe-inline/unsafe-eval from script-src; use nonces or hashes.",
+      });
+    }
   }
 
   if (!headers["x-content-type-options"]) {
@@ -141,7 +166,7 @@ function analyzeSecurityHeaders(
   }
 
   const xfo = headers["x-frame-options"];
-  const cspFrame = csp?.includes("frame-ancestors");
+  const cspFrame = csp?.toLowerCase().includes("frame-ancestors");
   if (!xfo && !cspFrame) {
     add(findings, {
       category: "header",
@@ -178,7 +203,7 @@ function analyzeSecurityHeaders(
   }
 }
 
-function analyzeCookies(
+export function analyzeCookies(
   headers: Record<string, string>,
   findings: ScanFinding[],
 ): void {
@@ -217,7 +242,7 @@ function analyzeCookies(
   }
 }
 
-function analyzeCors(
+export function analyzeCors(
   headers: Record<string, string>,
   findings: ScanFinding[],
 ): void {
@@ -247,7 +272,7 @@ function analyzeCors(
   }
 }
 
-function analyzeDisclosure(
+export function analyzeDisclosure(
   headers: Record<string, string>,
   findings: ScanFinding[],
 ): {
@@ -277,6 +302,109 @@ function analyzeDisclosure(
     });
   }
   return { serverHeader: server, poweredByHeader: poweredBy };
+}
+
+// --- TLS certificate check ---
+
+export interface CertInfo {
+  validTo: Date;
+  issuer: string;
+  protocol: string | null;
+  authorized: boolean;
+  authorizationError: string | null;
+}
+
+export function inspectCertificate(
+  hostname: string,
+  port: number,
+  timeoutMs = 6000,
+): Promise<CertInfo | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (v: CertInfo | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(v);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+    const socket = tls.connect(
+      {
+        host: hostname,
+        port,
+        // SNI only makes sense for names; RFC 6066 forbids IP literals.
+        ...(isIP(hostname) ? {} : { servername: hostname }),
+        rejectUnauthorized: false,
+      },
+      () => {
+        const cert = socket.getPeerCertificate();
+        if (!cert || !cert.valid_to) return done(null);
+        const issuer = cert.issuer
+          ? [cert.issuer.O, cert.issuer.CN].filter(Boolean).join(" / ")
+          : "unknown";
+        done({
+          validTo: new Date(cert.valid_to),
+          issuer,
+          protocol: socket.getProtocol(),
+          authorized: socket.authorized,
+          authorizationError: socket.authorized
+            ? null
+            : String(socket.authorizationError ?? "unknown"),
+        });
+      },
+    );
+    socket.on("error", () => done(null));
+  });
+}
+
+export function analyzeCertificate(
+  cert: CertInfo | null,
+  findings: ScanFinding[],
+): void {
+  if (!cert) return;
+  if (!cert.authorized) {
+    add(findings, {
+      category: "tls",
+      title: "TLS certificate is not trusted",
+      detail: `Certificate validation failed: ${cert.authorizationError}.`,
+      severity: "high",
+      score: 15,
+      recommendation:
+        "Install a certificate from a trusted CA (for example Let's Encrypt) and serve the full chain.",
+    });
+    return;
+  }
+  const daysLeft = Math.floor((cert.validTo.getTime() - Date.now()) / 86_400_000);
+  if (daysLeft < 0) {
+    add(findings, {
+      category: "tls",
+      title: "TLS certificate has expired",
+      detail: `Certificate from ${cert.issuer} expired ${-daysLeft} day(s) ago.`,
+      severity: "critical",
+      score: 25,
+      recommendation: "Renew the certificate immediately; browsers will refuse the connection.",
+    });
+  } else if (daysLeft <= 14) {
+    add(findings, {
+      category: "tls",
+      title: "TLS certificate expires soon",
+      detail: `Certificate from ${cert.issuer} expires in ${daysLeft} day(s).`,
+      severity: "medium",
+      score: 6,
+      recommendation: "Renew the certificate or check that auto-renewal is working.",
+    });
+  }
+  if (cert.protocol && /^TLSv1(\.0|\.1)?$/.test(cert.protocol)) {
+    add(findings, {
+      category: "tls",
+      title: `Legacy protocol negotiated (${cert.protocol})`,
+      detail: "TLS 1.0 and 1.1 are deprecated and have known weaknesses.",
+      severity: "medium",
+      score: 6,
+      recommendation: "Disable TLS 1.0/1.1 and allow only TLS 1.2 and 1.3.",
+    });
+  }
 }
 
 async function probeExposedPaths(
@@ -320,17 +448,30 @@ export async function runScan(
   ownerUid: string,
 ): Promise<ScanResult> {
   const startedAt = Date.now();
-  const url = new URL(asset.url);
+  // Re-validate on every scan: the DNS answer may have changed since the asset
+  // was added, and a stored URL must never let us reach a private address.
+  let url: URL;
+  try {
+    url = await assertPublicHttpUrl(asset.url);
+  } catch (err) {
+    if (err instanceof UnsafeUrlError) throw err;
+    throw new UnsafeUrlError("Asset URL is no longer scannable");
+  }
 
   const findings: ScanFinding[] = [];
   analyzeTls(url, findings);
 
-  const main = await safeFetch(asset.url, "GET");
+  const [main, cert] = await Promise.all([
+    safeFetch(url.toString(), "GET"),
+    url.protocol === "https:"
+      ? inspectCertificate(url.hostname, Number(url.port) || 443)
+      : Promise.resolve(null),
+  ]);
   if (!main.status) {
     add(findings, {
       category: "availability",
       title: "Asset unreachable",
-      detail: `Could not connect to ${asset.url} within ${FETCH_TIMEOUT_MS}ms.`,
+      detail: `Could not connect to ${url.toString()} within ${FETCH_TIMEOUT_MS}ms.`,
       severity: "medium",
       score: 6,
       recommendation:
@@ -341,9 +482,13 @@ export async function runScan(
     analyzeCookies(main.headers, findings);
     analyzeCors(main.headers, findings);
   }
+  analyzeCertificate(cert, findings);
 
   const disclosure = analyzeDisclosure(main.headers, findings);
-  await probeExposedPaths(url, findings);
+  // Active probing of sensitive paths only on hosts the owner has verified.
+  if (asset.verified) {
+    await probeExposedPaths(url, findings);
+  }
 
   const score = totalScore(findings);
   const severity: ThreatSeverity =
@@ -375,34 +520,29 @@ export async function listScansForAsset(
   ownerUid: string,
   limit = 20,
 ): Promise<ScanResult[]> {
+  // Composite index: scans (ownerUid ASC, assetId ASC, createdAt DESC).
   const snap = await adminDb
     .collection(COL)
     .where("ownerUid", "==", ownerUid)
     .where("assetId", "==", assetId)
-    // Safety bound before the in-memory sort/slice to `limit`.
-    .limit(200)
+    .orderBy("createdAt", "desc")
+    .limit(limit)
     .get();
-  const items = snap.docs
-    .map((d) => d.data() as ScanResult)
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, limit);
-  return items;
+  return snap.docs.map((d) => d.data() as ScanResult);
 }
 
 export async function listRecentScans(
   ownerUid: string,
   limit = 25,
 ): Promise<ScanResult[]> {
+  // Composite index: scans (ownerUid ASC, createdAt DESC).
   const snap = await adminDb
     .collection(COL)
     .where("ownerUid", "==", ownerUid)
-    // Safety bound before the in-memory sort/slice to `limit`.
-    .limit(500)
+    .orderBy("createdAt", "desc")
+    .limit(limit)
     .get();
-  return snap.docs
-    .map((d) => d.data() as ScanResult)
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, limit);
+  return snap.docs.map((d) => d.data() as ScanResult);
 }
 
 export async function getScan(

@@ -1,4 +1,6 @@
+import { isIP } from "node:net";
 import { adminDb } from "@/lib/firebase/admin";
+import { isPrivateIp } from "@/lib/server/urlSafety";
 import type { GeoInfo } from "@/lib/types";
 
 const COL = "geo_cache";
@@ -17,28 +19,25 @@ interface IpwhoResponse {
   timezone?: { id?: string };
 }
 
-function isPrivateOrLoopback(ip: string): boolean {
-  if (ip === "::1" || ip === "127.0.0.1" || ip === "0.0.0.0") return true;
-  if (ip.startsWith("10.") || ip.startsWith("192.168.")) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
-  return false;
+function localGeo(ip: string): GeoInfo {
+  return {
+    ip,
+    country: "Local",
+    countryCode: null,
+    region: null,
+    city: null,
+    org: null,
+    asn: null,
+    lat: null,
+    lon: null,
+    cachedAt: Date.now(),
+  };
 }
 
 async function fetchGeo(ip: string): Promise<GeoInfo | null> {
-  if (isPrivateOrLoopback(ip)) {
-    return {
-      ip,
-      country: "Local",
-      countryCode: null,
-      region: null,
-      city: null,
-      org: null,
-      asn: null,
-      lat: null,
-      lon: null,
-      cachedAt: Date.now(),
-    };
-  }
+  // Never send private / reserved / malformed addresses to the geo provider.
+  if (!isIP(ip)) return null;
+  if (isPrivateIp(ip)) return localGeo(ip);
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 2000);
@@ -67,6 +66,7 @@ async function fetchGeo(ip: string): Promise<GeoInfo | null> {
 }
 
 export async function getGeoForIp(ip: string): Promise<GeoInfo | null> {
+  if (!isIP(ip)) return null;
   const docId = ip.replace(/[^a-zA-Z0-9]/g, "_");
   const ref = adminDb.collection(COL).doc(docId);
   const snap = await ref.get();

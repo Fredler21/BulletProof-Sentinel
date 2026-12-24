@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import { applyAutoRules } from "@/lib/server/autoRules";
 import { cached } from "@/lib/server/cache";
+import { getOrdered } from "@/lib/server/firestoreQuery";
+import { notifyAlert } from "@/lib/server/notify";
 import {
   isInQuotaBackoff,
   isQuotaError,
@@ -28,15 +31,36 @@ export interface RecordEventInput {
   ownerUid?: string | null;
 }
 
+let warnedUnavailable = 0;
+function warnUnavailable(err: unknown): void {
+  // Log at most once a minute so an outage doesn't flood the function logs.
+  const now = Date.now();
+  if (now - warnedUnavailable < 60_000) return;
+  warnedUnavailable = now;
+  // eslint-disable-next-line no-console
+  console.error(
+    "[recordSecurityEvent] Firestore unavailable; events are being dropped:",
+    err instanceof Error ? err.message : err,
+  );
+}
+
+/**
+ * Persists a security event (and an alert for high/critical ones).
+ * This function never throws: trap handlers call it on the hot path and a
+ * storage failure must degrade silently rather than leak a 500 page.
+ */
 export async function recordSecurityEvent(
   input: RecordEventInput,
 ): Promise<SecurityEvent> {
   const now = Date.now();
-  const doc = adminDb.collection(EVENTS).doc();
-  // 30 day retention via Firestore TTL on the `expiresAt` field.
-  const expiresAt = Timestamp.fromMillis(now + 30 * 24 * 60 * 60 * 1000);
+  let doc: DocumentReference | null = null;
+  try {
+    doc = adminDb.collection(EVENTS).doc();
+  } catch (err) {
+    warnUnavailable(err);
+  }
   const event: SecurityEvent = {
-    id: doc.id,
+    id: doc?.id ?? randomUUID(),
     type: input.type,
     severity: input.severity,
     ip: input.ip ?? null,
@@ -51,12 +75,14 @@ export async function recordSecurityEvent(
   // If we recently saw a quota-exceeded error, skip writes for the backoff
   // window so we don't keep hammering Firestore (which both wastes the rate
   // limit and slows the trap response).
-  if (isInQuotaBackoff()) {
+  if (!doc || isInQuotaBackoff()) {
     return event;
   }
 
   try {
-    // Persist with the TTL helper field alongside the typed payload.
+    // 30 day retention via Firestore TTL on the `expiresAt` field (enable the
+    // TTL policy on security_events.expiresAt in the Firebase console).
+    const expiresAt = Timestamp.fromMillis(now + 30 * 24 * 60 * 60 * 1000);
     await doc.set({ ...event, expiresAt });
   } catch (err) {
     if (isQuotaError(err)) {
@@ -67,14 +93,14 @@ export async function recordSecurityEvent(
       );
       return event;
     }
-    // eslint-disable-next-line no-console
-    console.error("[recordSecurityEvent] write failed", err);
+    warnUnavailable(err);
     return event;
   }
 
   if (input.severity === "high" || input.severity === "critical") {
     try {
-      await createAlertFromEvent(event);
+      const alert = await createAlertFromEvent(event);
+      await notifyAlert(alert, event);
     } catch (err) {
       if (isQuotaError(err)) markQuotaExceeded();
       // eslint-disable-next-line no-console
@@ -110,15 +136,14 @@ export async function listEventsForRoute(
   limit = 200,
 ): Promise<SecurityEvent[]> {
   return cached(`events:route:${route}:${limit}`, 30_000, async () => {
-    // Avoid composite index requirement: filter by route, sort in memory.
+    // Composite index: security_events (route ASC, createdAt DESC).
     const snap = await adminDb
       .collection(EVENTS)
       .where("route", "==", route)
+      .orderBy("createdAt", "desc")
       .limit(limit)
       .get();
-    return snap.docs
-      .map((d) => d.data() as SecurityEvent)
-      .sort((a, b) => b.createdAt - a.createdAt);
+    return snap.docs.map((d) => d.data() as SecurityEvent);
   });
 }
 
@@ -127,18 +152,18 @@ export async function listEventsForProject(
   limit = 500,
 ): Promise<SecurityEvent[]> {
   return cached(`events:project:${projectId}:${limit}`, 30_000, async () => {
+    // Composite index: security_events (metadata.projectId ASC, createdAt DESC).
     const snap = await adminDb
       .collection(EVENTS)
       .where("metadata.projectId", "==", projectId)
+      .orderBy("createdAt", "desc")
       .limit(limit)
       .get();
-    return snap.docs
-      .map((d) => d.data() as SecurityEvent)
-      .sort((a, b) => b.createdAt - a.createdAt);
+    return snap.docs.map((d) => d.data() as SecurityEvent);
   });
 }
 
-async function createAlertFromEvent(event: SecurityEvent): Promise<void> {
+async function createAlertFromEvent(event: SecurityEvent): Promise<AlertItem> {
   const doc = adminDb.collection(ALERTS).doc();
   const alert: AlertItem = {
     id: doc.id,
@@ -154,6 +179,7 @@ async function createAlertFromEvent(event: SecurityEvent): Promise<void> {
     notesCount: 0,
   };
   await doc.set(alert);
+  return alert;
 }
 
 export async function listRecentAlerts(limit = 25): Promise<AlertItem[]> {
@@ -169,4 +195,20 @@ export async function listRecentAlerts(limit = 25): Promise<AlertItem[]> {
 
 export async function acknowledgeAlert(id: string): Promise<void> {
   await adminDb.collection(ALERTS).doc(id).update({ acknowledged: true });
+}
+
+/**
+ * Recent events from one source address, newest first.
+ * Composite index: security_events (ip ASC, createdAt DESC).
+ */
+export async function listEventsForIp(
+  ip: string,
+  limit = 10,
+): Promise<SecurityEvent[]> {
+  return getOrdered<SecurityEvent>(
+    adminDb.collection(EVENTS).where("ip", "==", ip),
+    "createdAt",
+    "desc",
+    limit,
+  );
 }

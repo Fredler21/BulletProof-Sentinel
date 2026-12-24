@@ -3,6 +3,7 @@ import { triggerTrap } from "@/lib/server/honeypots";
 import { recordSecurityEvent } from "@/lib/server/events";
 import { getRequestIp, getRequestUserAgent } from "@/lib/server/request";
 import { isSentinelOperator } from "@/lib/server/operator";
+import { isStealthMode } from "@/lib/server/honeypotMode";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,9 +44,13 @@ async function handle(req: NextRequest, path: string): Promise<Response> {
   // engaged and trip the brute-force detector.
   const url = new URL(path + "?err=1", req.url);
   const res = NextResponse.redirect(url, { status: 303 });
-  res.headers.set("X-Sentinel-Trap", "1");
-  res.headers.set("X-Sentinel-Notice", "This isn't WordPress. It's WordTrap. Patent pending.");
-  res.headers.set("X-Powered-By", "WordPress 4.2 (lying)");
+  if (isStealthMode()) {
+    res.headers.set("X-Powered-By", "PHP/7.4.33");
+  } else {
+    res.headers.set("X-Sentinel-Trap", "1");
+    res.headers.set("X-Sentinel-Notice", "This isn't WordPress. It's WordTrap. Patent pending.");
+    res.headers.set("X-Powered-By", "WordPress 4.2 (lying)");
+  }
   return res;
 }
 

@@ -7,6 +7,12 @@ import {
 } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { fakeAuth, fakeDb } from "@/lib/firebase/fake";
+
+// Test harness switch: an in-memory Firestore/Auth for `npm test` and the
+// e2e run. Refused on Vercel so it can never be flipped on in production.
+const USE_FAKE =
+  process.env.SENTINEL_FAKE_FIREBASE === "1" && !process.env.VERCEL;
 
 function loadServiceAccount(): ServiceAccount {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -40,10 +46,12 @@ function getAdminApp(): App {
 }
 
 export function getAdminAuth(): Auth {
+  if (USE_FAKE) return fakeAuth as unknown as Auth;
   return getAuth(getAdminApp());
 }
 
 export function getAdminDb(): Firestore {
+  if (USE_FAKE) return fakeDb as unknown as Firestore;
   return getFirestore(getAdminApp());
 }
 
