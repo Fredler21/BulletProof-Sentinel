@@ -23,7 +23,7 @@ export function AuthField({
 }: AuthFieldProps): React.ReactElement {
   return (
     <label className="block">
-      <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-sentinel-muted">
+      <span className="text-[12px] font-medium text-sentinel-muted">
         {label}
       </span>
       <input

@@ -141,7 +141,19 @@ export class UnsafeUrlError extends Error {
  * Resolves DNS so a public hostname that maps to a private address (DNS
  * rebinding style) is also rejected.
  */
-export async function assertPublicHttpUrl(raw: string): Promise<URL> {
+export interface PublicUrlOptions {
+  /**
+   * True only for scan targets (assets and full scans). Lets the e2e loopback
+   * hook apply there and nowhere else: webhooks, quick checks and every other
+   * caller keep refusing loopback even while the hook is on.
+   */
+  scanTarget?: boolean;
+}
+
+export async function assertPublicHttpUrl(
+  raw: string,
+  options: PublicUrlOptions = {},
+): Promise<URL> {
   let url: URL;
   try {
     const trimmed = raw.trim();
@@ -157,7 +169,7 @@ export async function assertPublicHttpUrl(raw: string): Promise<URL> {
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host)) {
-    if (loopbackScanAllowed(host)) return url;
+    if (options.scanTarget && loopbackScanAllowed(host)) return url;
     if (isPrivateIp(host)) {
       throw new UnsafeUrlError(
         "Private, loopback and internal addresses cannot be scanned",

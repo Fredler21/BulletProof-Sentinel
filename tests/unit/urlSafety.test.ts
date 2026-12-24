@@ -88,8 +88,13 @@ describe("SENTINEL_SCAN_ALLOW_LOOPBACK test hook", () => {
 
   it("allows exactly 127.0.0.1 with the fake active", async () => {
     process.env.SENTINEL_SCAN_ALLOW_LOOPBACK = "1";
-    const url = await assertPublicHttpUrl("http://127.0.0.1:3150/wp-login.php");
+    const url = await assertPublicHttpUrl("http://127.0.0.1:3150/wp-login.php", { scanTarget: true });
     expect(url.hostname).toBe("127.0.0.1");
+  });
+
+  it("only applies to scan targets, never to webhooks or quick checks", async () => {
+    process.env.SENTINEL_SCAN_ALLOW_LOOPBACK = "1";
+    await expect(assertPublicHttpUrl("http://127.0.0.1:3150/hook")).rejects.toBeInstanceOf(UnsafeUrlError);
   });
 
   it.each(["http://127.0.0.2/", "http://[::1]/", "http://localhost/", "http://10.0.0.1/", "http://169.254.169.254/"])(

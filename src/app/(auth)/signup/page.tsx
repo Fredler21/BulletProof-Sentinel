@@ -80,7 +80,7 @@ export default function SignupPage(): React.ReactElement {
   return (
     <div className="w-full max-w-md">
       <div className="surface p-8">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-sentinel-faint">
+        <p className="text-[12px] font-medium text-sentinel-muted">
           New operator
         </p>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-sentinel-fg">
@@ -144,7 +144,7 @@ export default function SignupPage(): React.ReactElement {
 
         {!closed && (
           <>
-            <div className="my-5 flex items-center gap-3 font-mono text-[11px] uppercase tracking-wide text-sentinel-faint">
+            <div className="my-5 flex items-center gap-3 text-[12px] text-sentinel-faint">
               <span className="h-px flex-1 bg-sentinel-border" />
               or
               <span className="h-px flex-1 bg-sentinel-border" />

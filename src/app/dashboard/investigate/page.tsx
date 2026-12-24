@@ -64,8 +64,8 @@ export default async function InvestigatePage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">IP investigator</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">IP investigator</h1>
         <p className="mt-1 text-sm text-sentinel-muted">
           One page per attacker: what they touched, when, from where, and whether they are blocked.
         </p>

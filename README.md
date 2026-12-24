@@ -151,16 +151,20 @@ npm run build
 npm run test:e2e    # starts the production build with an in-memory Firebase and exercises every flow
 ```
 
+The end-to-end run also boots a deliberately vulnerable mock site (a fake PHP and WordPress install with a leaked `.env`, open CORS and no security headers) on loopback, registers it as a verified asset, scans it and checks that the scanner reports every weakness. The honeypot and Embed API paths are hit from spoofed addresses to prove that events, alerts and auto blocking fire. That loopback target is only reachable while the in-memory fake is active and `SENTINEL_SCAN_ALLOW_LOOPBACK=1` is set, and only for scan targets; webhooks and quick checks keep refusing private addresses.
+
 The end-to-end suite sets `SENTINEL_FAKE_FIREBASE=1`, which swaps Firestore and Auth for an in-memory fake. That switch is ignored on Vercel so it can never be turned on in production. The GitHub Actions workflow in `.github/workflows/ci.yml` runs all of the above on every push and pull request.
 
 ## Design
 
-The interface follows a design system built in Google Stitch for this project. It ships in two shifts:
+The console borrows the layout that classic honeypot consoles have used for years: a deep green brand band across the top carries the logo, a global search box, the section tabs and the page title, and white cards float over the bottom edge of that band on a soft grey canvas. It ships in two shifts:
 
-* **Day shift** is the default: a near white canvas, white cards with one pixel borders, dark slate text and a cyan accent.
-* **Night shift** is one switch away, in the top bar of every page, for long sessions in dim rooms. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
+* **Day shift** is the default: a grey canvas, white cards with one pixel borders and a soft shadow, dark slate text and a green accent.
+* **Night shift** is one switch away, in the band of every page, for long sessions in dim rooms. The band turns a deeper green, the canvas near black. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
 
-Both shifts share Inter for the interface, JetBrains Mono for addresses, paths and counters, flat eight pixel cards, a single cyan accent and a five step severity scale (red, orange, amber, sky, green). The Live console stays dark in both shifts, because it is a terminal. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes are in `globals.css` too.
+Alerts are rows with a round severity disc, honeypots are small tiles with a live status dot, and data tables scroll inside their card on narrow screens. Every page was checked at 360 by 800 (Android phones), 768 by 1024 and 1024 by 1366 (iPads) and 1440 by 900 (laptops) in both shifts; the section tabs scroll sideways on phones and the rest of the sections fold into one column.
+
+Both shifts share Inter for the interface, JetBrains Mono for addresses, paths and counters, twelve pixel cards and a five step severity scale (red, orange, amber, blue, green). The Live console stays dark in both shifts, because it is a terminal. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes (`surface`, `page-head`, `sev-disc`, `table`) are in `globals.css` too. The Stitch project that holds the reference screens is named Bulletproof Sentinel AI.
 
 ## Status
 

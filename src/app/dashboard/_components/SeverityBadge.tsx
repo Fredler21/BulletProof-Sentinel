@@ -22,7 +22,7 @@ export function SeverityBadge({
   pulse?: boolean;
 }): React.ReactElement {
   return (
-    <span className={`badge uppercase ${CHIP[severity]}`}>
+    <span className={`badge capitalize ${CHIP[severity]}`}>
       <span
         className={`h-1.5 w-1.5 rounded-full ${DOT[severity]} ${
           pulse && severity === "critical" ? "animate-pulse" : ""

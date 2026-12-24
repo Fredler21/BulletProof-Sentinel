@@ -18,7 +18,7 @@ export function newVerificationToken(): string {
 
 export async function createAsset(input: CreateAssetInput): Promise<Asset> {
   // Throws UnsafeUrlError for private / internal / unresolvable hosts.
-  const url = await assertPublicHttpUrl(input.url);
+  const url = await assertPublicHttpUrl(input.url, { scanTarget: true });
   const doc = adminDb.collection(COL).doc();
   const asset: Asset = {
     id: doc.id,

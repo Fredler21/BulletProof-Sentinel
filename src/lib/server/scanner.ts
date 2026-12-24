@@ -502,7 +502,7 @@ export async function runScan(
   // was added, and a stored URL must never let us reach a private address.
   let url: URL;
   try {
-    url = await assertPublicHttpUrl(asset.url);
+    url = await assertPublicHttpUrl(asset.url, { scanTarget: true });
   } catch (err) {
     if (err instanceof UnsafeUrlError) throw err;
     throw new UnsafeUrlError("Asset URL is no longer scannable");

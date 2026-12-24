@@ -15,8 +15,8 @@ export default async function TripwiresPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-sentinel-fg">Tripwires</h1>
+        <div className="page-head">
+          <h1 className="text-headline-md">Tripwires</h1>
           <p className="mt-1 max-w-2xl text-sm text-sentinel-muted">
             Canary tokens you plant where only an intruder would look: a link in a
             backup, a key in a config file, a bookmark in a shared drive. Nobody

@@ -19,8 +19,8 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-sentinel-fg">Integrations</h1>
+      <div className="page-head">
+        <h1 className="text-headline-md">Integrations</h1>
         <p className="mt-1 max-w-2xl text-sm text-sentinel-muted">
           Where alerts go when something fires. Slack and Discord incoming webhooks work as
           they are; any endpoint that accepts JSON works too.
