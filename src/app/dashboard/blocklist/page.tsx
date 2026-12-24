@@ -16,7 +16,7 @@ export default async function BlocklistPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">IP Blocklist</h1>
+        <h1 className="text-2xl font-semibold text-sentinel-fg">IP Blocklist</h1>
         <p className="text-sm text-sentinel-muted">
           IPs blocked from honeypot endpoints. Auto-block fires after repeated
           honeypot triggers or failed logins.
@@ -51,7 +51,7 @@ export default async function BlocklistPage(): Promise<React.ReactElement> {
                 <td className="px-4 py-2 font-mono text-xs text-sentinel-accent">
                   {b.ip}
                 </td>
-                <td className="px-4 py-2 text-slate-200">{b.reason}</td>
+                <td className="px-4 py-2 text-sentinel-body">{b.reason}</td>
                 <td className="px-4 py-2 font-mono text-[11px] text-sentinel-muted">
                   {b.source}
                 </td>
@@ -63,7 +63,7 @@ export default async function BlocklistPage(): Promise<React.ReactElement> {
                     ? new Date(b.expiresAt).toLocaleString()
                     : "permanent"}
                 </td>
-                <td className="px-4 py-2 text-xs text-slate-300">{b.hits}</td>
+                <td className="px-4 py-2 text-xs text-sentinel-body">{b.hits}</td>
                 <td className="px-4 py-2 text-right">
                   {canRespond ? (
                     <UnblockButton ip={b.ip} />

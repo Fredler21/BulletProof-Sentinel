@@ -99,7 +99,7 @@ export default async function ProjectDetailPage(
               ← Embed API projects
             </Link>
           </p>
-          <h1 className="mt-1 text-2xl font-semibold text-white">
+          <h1 className="mt-1 text-2xl font-semibold text-sentinel-fg">
             {project.name}
           </h1>
           <p className="text-sm text-sentinel-muted">
@@ -127,14 +127,14 @@ export default async function ProjectDetailPage(
         </a>
         <a
           href={`/api/v1/projects/${project.id}/report?format=csv`}
-          className="rounded border border-sentinel-border px-3 py-1 text-slate-200 hover:border-sentinel-accent hover:text-sentinel-accent"
+          className="rounded border border-sentinel-border px-3 py-1 text-sentinel-body hover:border-sentinel-accent hover:text-sentinel-accent"
           download
         >
           CSV (events)
         </a>
         <a
           href={`/api/v1/projects/${project.id}/report?format=json`}
-          className="rounded border border-sentinel-border px-3 py-1 text-slate-200 hover:border-sentinel-accent hover:text-sentinel-accent"
+          className="rounded border border-sentinel-border px-3 py-1 text-sentinel-body hover:border-sentinel-accent hover:text-sentinel-accent"
           download
         >
           JSON (raw)
@@ -177,7 +177,7 @@ export default async function ProjectDetailPage(
                       <td className="px-4 py-2 font-mono text-xs text-sentinel-accent">
                         {a.ip}
                       </td>
-                      <td className="px-4 py-2 text-xs text-slate-300">
+                      <td className="px-4 py-2 text-xs text-sentinel-body">
                         {g ? (
                           <>
                             <span className="mr-1">{flag(g.countryCode)}</span>
@@ -192,16 +192,16 @@ export default async function ProjectDetailPage(
                           "—"
                         )}
                       </td>
-                      <td className="px-4 py-2 font-mono text-xs text-white">
+                      <td className="px-4 py-2 font-mono text-xs text-sentinel-fg">
                         {a.hits}
                       </td>
-                      <td className="px-4 py-2 font-mono text-xs text-red-300">
+                      <td className="px-4 py-2 font-mono text-xs text-sev-critical">
                         {a.highSeverityHits}
                       </td>
-                      <td className="px-4 py-2 font-mono text-xs text-amber-300">
+                      <td className="px-4 py-2 font-mono text-xs text-sev-medium">
                         {a.credentialAttempts}
                       </td>
-                      <td className="px-4 py-2 text-xs text-slate-300">
+                      <td className="px-4 py-2 text-xs text-sentinel-body">
                         <div className="max-w-xs space-y-0.5">
                           {[...a.routes].slice(0, 4).map((r) => (
                             <div key={r} className="font-mono text-[11px]">
@@ -275,16 +275,16 @@ export default async function ProjectDetailPage(
                       <SeverityBadge severity={e.severity} />
                     </td>
                     <td className="px-4 py-2 font-mono text-[11px]">{e.type}</td>
-                    <td className="px-4 py-2 font-mono text-xs text-slate-300">
+                    <td className="px-4 py-2 font-mono text-xs text-sentinel-body">
                       {e.ip ?? "—"}
                     </td>
-                    <td className="px-4 py-2 font-mono text-[11px] text-slate-300">
+                    <td className="px-4 py-2 font-mono text-[11px] text-sentinel-body">
                       {e.route ?? "—"}
                     </td>
                     <td className="max-w-[18rem] truncate px-4 py-2 text-[11px] text-sentinel-muted">
                       {e.userAgent ?? "—"}
                     </td>
-                    <td className="px-4 py-2 text-slate-200">{e.message}</td>
+                    <td className="px-4 py-2 text-sentinel-body">{e.message}</td>
                   </tr>
                 ))}
               </tbody>

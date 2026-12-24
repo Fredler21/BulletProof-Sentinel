@@ -155,7 +155,12 @@ The end-to-end suite sets `SENTINEL_FAKE_FIREBASE=1`, which swaps Firestore and 
 
 ## Design
 
-The interface follows a design system built in Google Stitch for this project: Inter for the interface, JetBrains Mono for addresses, paths and counters, flat eight pixel cards on a `#0a0e16` canvas, a single cyan accent and a five step severity scale (red, orange, amber, sky, green). Tokens live in `tailwind.config.ts`, shared component classes in `src/app/globals.css`.
+The interface follows a design system built in Google Stitch for this project. It ships in two shifts:
+
+* **Day shift** is the default: a near white canvas, white cards with one pixel borders, dark slate text and a cyan accent.
+* **Night shift** is one switch away, in the top bar of every page, for long sessions in dim rooms. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
+
+Both shifts share Inter for the interface, JetBrains Mono for addresses, paths and counters, flat eight pixel cards, a single cyan accent and a five step severity scale (red, orange, amber, sky, green). The Live console stays dark in both shifts, because it is a terminal. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes are in `globals.css` too.
 
 ## Status
 

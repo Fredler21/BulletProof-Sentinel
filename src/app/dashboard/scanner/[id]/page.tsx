@@ -28,7 +28,7 @@ export default async function ScanDetailPage({
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">{scan.hostname}</h1>
+          <h1 className="text-2xl font-semibold text-sentinel-fg">{scan.hostname}</h1>
           <p className="mt-1 font-mono text-xs text-sentinel-muted">{scan.url}</p>
           <p className="mt-1 text-xs text-sentinel-muted">
             Scanned <TimeAgo timestamp={scan.createdAt} /> · {scan.durationMs}ms
@@ -37,7 +37,7 @@ export default async function ScanDetailPage({
         </div>
         <div className="flex flex-col items-end gap-2">
           <SeverityBadge severity={scan.severity} />
-          <p className="text-3xl font-semibold text-white">
+          <p className="text-3xl font-semibold text-sentinel-fg">
             {scan.score}
             <span className="ml-1 text-xs font-normal text-sentinel-muted">
               / 100 risk
@@ -72,11 +72,11 @@ export default async function ScanDetailPage({
                     +{f.score} score
                   </span>
                 </div>
-                <p className="mt-2 text-sm font-semibold text-white">
+                <p className="mt-2 text-sm font-semibold text-sentinel-fg">
                   {f.title}
                 </p>
                 <p className="mt-1 text-xs text-sentinel-muted">{f.detail}</p>
-                <p className="mt-2 text-xs text-slate-300">
+                <p className="mt-2 text-xs text-sentinel-body">
                   <span className="text-sentinel-accent">Recommendation:</span>{" "}
                   {f.recommendation}
                 </p>
@@ -96,7 +96,7 @@ export default async function ScanDetailPage({
               {Object.entries(scan.responseHeaders).map(([k, v]) => (
                 <tr key={k}>
                   <td className="w-1/3 px-4 py-2 text-sentinel-muted">{k}</td>
-                  <td className="break-all px-4 py-2 text-slate-200">{v}</td>
+                  <td className="break-all px-4 py-2 text-sentinel-body">{v}</td>
                 </tr>
               ))}
               {Object.keys(scan.responseHeaders).length === 0 && (

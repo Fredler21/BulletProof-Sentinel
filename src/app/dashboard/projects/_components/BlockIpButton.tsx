@@ -52,7 +52,7 @@ export function BlockIpButton({
         type="button"
         onClick={unblock}
         disabled={busy}
-        className="rounded border border-emerald-500/40 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-50"
+        className="rounded border border-sev-healthy/40 px-2 py-1 text-[11px] font-semibold text-sev-healthy hover:bg-sev-healthy/10 disabled:opacity-50"
       >
         {busy ? "…" : "Unblock"}
       </button>
@@ -63,7 +63,7 @@ export function BlockIpButton({
       type="button"
       onClick={block}
       disabled={busy}
-      className="rounded border border-red-500/50 px-2 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+      className="rounded border border-sev-critical/40 px-2 py-1 text-[11px] font-semibold text-sev-critical hover:bg-sev-critical/10 disabled:opacity-50"
     >
       {busy ? "…" : "Block IP"}
     </button>

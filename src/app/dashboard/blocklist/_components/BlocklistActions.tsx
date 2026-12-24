@@ -49,18 +49,18 @@ export function BlocklistActions(): React.ReactElement {
         placeholder="IP (e.g. 203.0.113.5)"
         value={ip}
         onChange={(e) => setIp(e.target.value)}
-        className="rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-slate-100 outline-none focus:border-sentinel-accent"
+        className="rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg outline-none focus:border-sentinel-accent"
       />
       <input
         placeholder="Reason (optional)"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        className="rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-slate-100 outline-none focus:border-sentinel-accent"
+        className="rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg outline-none focus:border-sentinel-accent"
       />
       <select
         value={ttlHours}
         onChange={(e) => setTtlHours(e.target.value)}
-        className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-2 text-xs text-slate-100"
+        className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-2 text-xs text-sentinel-fg"
       >
         <option value="1">1h</option>
         <option value="24">24h</option>
@@ -71,7 +71,7 @@ export function BlocklistActions(): React.ReactElement {
       <button
         type="submit"
         disabled={busy}
-        className="rounded-md bg-sentinel-danger px-4 py-2 text-sm font-medium text-white hover:bg-rose-500 disabled:opacity-60"
+        className="rounded-md bg-sentinel-danger px-4 py-2 text-sm font-medium text-sentinel-fg hover:bg-sev-critical disabled:opacity-60"
       >
         {busy ? "Blocking…" : "Block IP"}
       </button>

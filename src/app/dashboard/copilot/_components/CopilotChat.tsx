@@ -72,7 +72,7 @@ export function CopilotChat(): React.ReactElement {
                 <button
                   key={s}
                   onClick={() => void send(s)}
-                  className="rounded-full border border-sentinel-border bg-sentinel-bg px-3 py-1.5 text-xs text-slate-200 hover:border-sentinel-accent hover:text-sentinel-accent"
+                  className="rounded-full border border-sentinel-border bg-sentinel-bg px-3 py-1.5 text-xs text-sentinel-body hover:border-sentinel-accent hover:text-sentinel-accent"
                 >
                   {s}
                 </button>
@@ -92,8 +92,8 @@ export function CopilotChat(): React.ReactElement {
             <div
               className={
                 m.role === "user"
-                  ? "max-w-[80%] rounded-2xl rounded-br-sm bg-sentinel-accent px-4 py-2 text-sm text-slate-900"
-                  : "max-w-[85%] rounded-2xl rounded-bl-sm border border-sentinel-border bg-sentinel-bg px-4 py-3 text-sm leading-relaxed text-slate-100"
+                  ? "max-w-[80%] rounded-2xl rounded-br-sm bg-sentinel-accent px-4 py-2 text-sm text-sentinel-onAccent"
+                  : "max-w-[85%] rounded-2xl rounded-bl-sm border border-sentinel-border bg-sentinel-bg px-4 py-3 text-sm leading-relaxed text-sentinel-fg"
               }
             >
               <pre className="whitespace-pre-wrap font-sans">{m.content}</pre>
@@ -122,13 +122,13 @@ export function CopilotChat(): React.ReactElement {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask Sentinel about a threat, finding, or response plan…"
-          className="flex-1 rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-slate-100 outline-none focus:border-sentinel-accent"
+          className="flex-1 rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg outline-none focus:border-sentinel-accent"
           disabled={sending}
         />
         <button
           type="submit"
           disabled={sending || !input.trim()}
-          className="rounded-md bg-sentinel-accent px-4 py-2 text-sm font-medium text-slate-900 hover:bg-cyan-300 disabled:opacity-60"
+          className="rounded-md bg-sentinel-accent px-4 py-2 text-sm font-medium text-sentinel-onAccent hover:bg-sentinel-accentHover disabled:opacity-60"
         >
           Send
         </button>

@@ -38,7 +38,7 @@ export default function DashboardError({
         </button>
         <a
           href="/dashboard/live"
-          className="rounded border border-sentinel-border px-3 py-1.5 text-xs text-slate-200 hover:border-sentinel-accent"
+          className="rounded border border-sentinel-border px-3 py-1.5 text-xs text-sentinel-body hover:border-sentinel-accent"
         >
           Open Live Console
         </a>

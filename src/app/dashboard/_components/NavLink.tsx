@@ -30,8 +30,8 @@ export function NavLink({
         className={
           "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors " +
           (active
-            ? "bg-sentinel-panelHover text-white"
-            : "text-sentinel-muted hover:bg-sentinel-panelHover hover:text-slate-100")
+            ? "bg-sentinel-panelHover text-sentinel-fg"
+            : "text-sentinel-muted hover:bg-sentinel-panelHover hover:text-sentinel-fg")
         }
       >
         <Icon name={icon} className={"h-3.5 w-3.5 " + (active ? "text-sentinel-accent" : "")} />
@@ -47,15 +47,15 @@ export function NavLink({
       className={
         "group flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium transition-colors " +
         (active
-          ? "bg-sentinel-panelHover text-white"
-          : "text-sentinel-muted hover:bg-sentinel-panelHover/60 hover:text-slate-100")
+          ? "bg-sentinel-panelHover text-sentinel-fg"
+          : "text-sentinel-muted hover:bg-sentinel-panelHover/60 hover:text-sentinel-fg")
       }
     >
       <Icon
         name={icon}
         className={
           "h-4 w-4 shrink-0 " +
-          (active ? "text-sentinel-accent" : "text-sentinel-faint group-hover:text-slate-300")
+          (active ? "text-sentinel-accent" : "text-sentinel-faint group-hover:text-sentinel-body")
         }
       />
       <span>{label}</span>

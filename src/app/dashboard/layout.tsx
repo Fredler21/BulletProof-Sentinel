@@ -5,6 +5,8 @@ import { ensureRoleForUser, ROLE_LABEL } from "@/lib/server/roles";
 import { LogoutButton } from "@/app/dashboard/_components/LogoutButton";
 import { NavLink } from "@/app/dashboard/_components/NavLink";
 import { Icon, type IconName } from "@/app/dashboard/_components/Icon";
+import { ThemeToggle } from "@/app/dashboard/_components/ThemeToggle";
+import { getTheme } from "@/lib/server/theme";
 
 const NAV_GROUPS: {
   label: string;
@@ -50,6 +52,7 @@ export default async function DashboardLayout({
     redirect("/login");
   }
   const role = await ensureRoleForUser(user);
+  const theme = await getTheme();
   const isSuperAdmin = role.role === "super-admin";
   const displayName = user.displayName ?? user.email ?? user.uid;
   const initial = displayName.slice(0, 1).toUpperCase();
@@ -74,7 +77,7 @@ export default async function DashboardLayout({
                 <Icon name="shield" className="h-4.5 w-4.5" strokeWidth={2} />
               </span>
               <span className="leading-tight">
-                <span className="block text-[15px] font-semibold tracking-tight text-white">
+                <span className="block text-[15px] font-semibold tracking-tight text-sentinel-fg">
                   Sentinel
                 </span>
                 <span className="block text-[11px] text-sentinel-faint">
@@ -104,7 +107,7 @@ export default async function DashboardLayout({
                   {initial}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-white">{displayName}</p>
+                  <p className="truncate text-[13px] font-medium text-sentinel-fg">{displayName}</p>
                   <p className="text-[11px] text-sentinel-faint">{ROLE_LABEL[role.role]}</p>
                 </div>
               </div>
@@ -120,7 +123,7 @@ export default async function DashboardLayout({
                 <span className="grid h-7 w-7 place-items-center rounded-md bg-sentinel-accent text-sentinel-onAccent">
                   <Icon name="shield" className="h-4 w-4" strokeWidth={2} />
                 </span>
-                <span className="text-sm font-semibold text-white">Sentinel</span>
+                <span className="text-sm font-semibold text-sentinel-fg">Sentinel</span>
               </Link>
               <div className="hidden items-center gap-2 text-[12px] text-sentinel-muted md:flex">
                 <span className="relative flex h-2 w-2">
@@ -131,9 +134,10 @@ export default async function DashboardLayout({
               </div>
               <div className="flex items-center gap-3">
                 <div className="hidden text-right sm:block">
-                  <p className="text-[12px] font-medium text-slate-200">{displayName}</p>
+                  <p className="text-[12px] font-medium text-sentinel-body">{displayName}</p>
                   <p className="text-[11px] text-sentinel-faint">{ROLE_LABEL[role.role]}</p>
                 </div>
+                <ThemeToggle initialDark={theme === "dark"} compact />
                 <LogoutButton />
               </div>
             </div>

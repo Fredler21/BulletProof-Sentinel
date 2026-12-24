@@ -24,7 +24,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-white">
+        <h1 className="text-2xl font-semibold text-sentinel-fg">
           Embeddable Honeypots
         </h1>
         <p className="mt-1 text-sm text-sentinel-muted">
@@ -58,7 +58,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 className="text-base font-semibold text-white">
+                      <h3 className="text-base font-semibold text-sentinel-fg">
                         <Link
                           href={`/dashboard/projects/${p.id}`}
                           className="hover:text-sentinel-accent"
@@ -197,9 +197,9 @@ function Field({
       </dt>
       <dd className="mt-1 flex items-center gap-2">
         <code
-          className={`flex-1 truncate rounded border border-sentinel-border bg-black/30 px-2 py-1 text-xs ${
+          className={`flex-1 truncate rounded border border-sentinel-border bg-sentinel-bg px-2 py-1 text-xs ${
             mono ? "font-mono" : ""
-          } text-slate-200`}
+          } text-sentinel-body`}
         >
           {value}
         </code>
@@ -222,15 +222,15 @@ function Snippet({
   code: string;
 }): React.ReactElement {
   return (
-    <div className="rounded-lg border border-sentinel-border/70 bg-black/30 p-3">
+    <div className="rounded-lg border border-sentinel-border/70 bg-sentinel-bg p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-white">{title}</p>
+          <p className="text-sm font-semibold text-sentinel-fg">{title}</p>
           <p className="mt-0.5 text-xs text-sentinel-muted">{desc}</p>
         </div>
         <CopyButton value={code} />
       </div>
-      <pre className="mt-3 overflow-x-auto whitespace-pre rounded bg-black/60 p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+      <pre className="mt-3 overflow-x-auto whitespace-pre rounded bg-sentinel-bg p-3 font-mono text-[11px] leading-relaxed text-sentinel-body">
         {code}
       </pre>
     </div>

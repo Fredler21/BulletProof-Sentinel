@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/app/dashboard/_components/Icon";
+import { ThemeToggle } from "@/app/dashboard/_components/ThemeToggle";
+import { getTheme } from "@/lib/server/theme";
 
 const SAMPLE_EVENTS: {
   time: string;
@@ -36,7 +38,8 @@ const FEATURES: { title: string; desc: string }[] = [
   },
 ];
 
-export default function HomePage(): React.ReactElement {
+export default async function HomePage(): Promise<React.ReactElement> {
+  const theme = await getTheme();
   return (
     <main className="min-h-screen bg-sentinel-bg">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
@@ -44,11 +47,12 @@ export default function HomePage(): React.ReactElement {
           <span className="grid h-8 w-8 place-items-center rounded-md bg-sentinel-accent text-sentinel-onAccent">
             <Icon name="shield" className="h-4 w-4" strokeWidth={2} />
           </span>
-          <span className="text-[15px] font-semibold tracking-tight text-white">
+          <span className="text-[15px] font-semibold tracking-tight text-sentinel-fg">
             Bulletproof Sentinel
           </span>
         </div>
         <nav className="flex items-center gap-2">
+          <ThemeToggle initialDark={theme === "dark"} compact />
           <Link href="/login" className="btn-ghost">
             Sign in
           </Link>
@@ -61,7 +65,7 @@ export default function HomePage(): React.ReactElement {
       <section className="mx-auto grid w-full max-w-6xl gap-10 px-6 pb-16 pt-12 md:grid-cols-2 md:items-center md:pt-20">
         <div>
           <p className="text-[13px] text-sentinel-muted">Honeypot driven intrusion detection</p>
-          <h1 className="mt-3 text-balance text-[2.25rem] font-semibold leading-[1.1] tracking-tight text-white sm:text-[2.75rem]">
+          <h1 className="mt-3 text-balance text-[2.25rem] font-semibold leading-[1.1] tracking-tight text-sentinel-fg sm:text-[2.75rem]">
             See who is probing your site, and what they tried.
           </h1>
           <p className="mt-5 max-w-lg text-pretty text-[15px] leading-relaxed text-sentinel-muted">
@@ -79,7 +83,7 @@ export default function HomePage(): React.ReactElement {
           </div>
         </div>
 
-        <div className="surface overflow-hidden">
+        <div className="dark surface overflow-hidden text-sentinel-body">
           <div className="flex items-center justify-between border-b border-sentinel-border px-4 py-2.5">
             <span className="flex items-center gap-2 text-[12px] text-sentinel-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-sev-healthy" />
@@ -92,7 +96,7 @@ export default function HomePage(): React.ReactElement {
               <li key={e.time + e.path} className="grid grid-cols-[64px_72px_1fr_auto] items-center gap-3 px-4 py-2.5">
                 <span className="text-sentinel-faint">{e.time}</span>
                 <span className={`uppercase ${SEV_TEXT[e.severity]}`}>{e.severity}</span>
-                <span className="truncate text-slate-200">{e.path}</span>
+                <span className="truncate text-sentinel-body">{e.path}</span>
                 <span className="text-sentinel-accent">{e.ip}</span>
               </li>
             ))}
@@ -106,7 +110,7 @@ export default function HomePage(): React.ReactElement {
       <section className="mx-auto grid w-full max-w-6xl gap-4 px-6 pb-24 sm:grid-cols-3">
         {FEATURES.map((f) => (
           <div key={f.title} className="surface p-5">
-            <h2 className="text-title-md text-white">{f.title}</h2>
+            <h2 className="text-title-md text-sentinel-fg">{f.title}</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-sentinel-muted">{f.desc}</p>
           </div>
         ))}

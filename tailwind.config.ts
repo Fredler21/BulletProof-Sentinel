@@ -1,11 +1,12 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Design tokens from the Stitch design system "Bulletproof Sentinel AI"
- * (dark, Inter + JetBrains Mono, flat 8px cards, cyan primary, severity
- * scale red/orange/amber/sky/green). The `sentinel` keys are kept so every
- * existing screen picks the new palette up without edits; `sev` is the
- * severity scale; `neon` only drives the Live Console theatre view.
+ * Design tokens from the Stitch design system "Bulletproof Sentinel AI".
+ * Two shifts share one set of class names: Day shift (light, default) and
+ * Night shift (dark, toggled with the switch in the top bar). The values live
+ * as CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is the
+ * severity scale; `neon` only drives the Live Console theatre view, which
+ * stays dark in both shifts.
  */
 const config: Config = {
   darkMode: "class",
@@ -14,30 +15,31 @@ const config: Config = {
     extend: {
       colors: {
         sentinel: {
-          bg: "#0a0e16",
-          panel: "#0f1623",
-          panelHover: "#161f30",
-          border: "#1e293b",
-          borderStrong: "#334155",
-          accent: "#22d3ee",
-          accentHover: "#06b6d4",
-          accentMuted: "#0e7490",
-          onAccent: "#0a0e16",
-          danger: "#ef4444",
-          warn: "#f59e0b",
-          ok: "#10b981",
-          info: "#38bdf8",
-          fg: "#f8fafc",
-          muted: "#94a3b8",
-          faint: "#64748b",
-          dim: "#475569",
+          bg: "rgb(var(--s-bg) / <alpha-value>)",
+          panel: "rgb(var(--s-panel) / <alpha-value>)",
+          panelHover: "rgb(var(--s-panel-hover) / <alpha-value>)",
+          border: "rgb(var(--s-border) / <alpha-value>)",
+          borderStrong: "rgb(var(--s-border-strong) / <alpha-value>)",
+          accent: "rgb(var(--s-accent) / <alpha-value>)",
+          accentHover: "rgb(var(--s-accent-hover) / <alpha-value>)",
+          accentMuted: "rgb(var(--s-accent-muted) / <alpha-value>)",
+          onAccent: "rgb(var(--s-on-accent) / <alpha-value>)",
+          danger: "rgb(var(--sev-critical) / <alpha-value>)",
+          warn: "rgb(var(--sev-medium) / <alpha-value>)",
+          ok: "rgb(var(--sev-healthy) / <alpha-value>)",
+          info: "rgb(var(--sev-low) / <alpha-value>)",
+          fg: "rgb(var(--s-fg) / <alpha-value>)",
+          body: "rgb(var(--s-body) / <alpha-value>)",
+          muted: "rgb(var(--s-muted) / <alpha-value>)",
+          faint: "rgb(var(--s-faint) / <alpha-value>)",
+          dim: "rgb(var(--s-dim) / <alpha-value>)",
         },
         sev: {
-          critical: "#ef4444",
-          high: "#f97316",
-          medium: "#f59e0b",
-          low: "#38bdf8",
-          healthy: "#10b981",
+          critical: "rgb(var(--sev-critical) / <alpha-value>)",
+          high: "rgb(var(--sev-high) / <alpha-value>)",
+          medium: "rgb(var(--sev-medium) / <alpha-value>)",
+          low: "rgb(var(--sev-low) / <alpha-value>)",
+          healthy: "rgb(var(--sev-healthy) / <alpha-value>)",
         },
         neon: {
           pink: "#ff2bd6",

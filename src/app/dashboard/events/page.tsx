@@ -30,7 +30,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Security Events</h1>
+        <h1 className="text-2xl font-semibold text-sentinel-fg">Security Events</h1>
         <p className="text-sm text-sentinel-muted">
           Latest events captured across your monitored systems. Click a project
           name to drill into its attackers.
@@ -79,13 +79,13 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                     )}
                   </td>
                   <td className="px-4 py-2 font-mono text-xs">{e.type}</td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-300">
+                  <td className="px-4 py-2 font-mono text-xs text-sentinel-body">
                     {e.route ?? "—"}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-300">
+                  <td className="px-4 py-2 font-mono text-xs text-sentinel-body">
                     {e.ip ?? "—"}
                   </td>
-                  <td className="px-4 py-2 text-xs text-slate-300">
+                  <td className="px-4 py-2 text-xs text-sentinel-body">
                     {g ? (
                       <span>
                         <span className="mr-1">
@@ -100,7 +100,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                   <td className="max-w-[18rem] truncate px-4 py-2 text-xs text-sentinel-muted">
                     {e.userAgent ?? "—"}
                   </td>
-                  <td className="px-4 py-2 text-slate-200">{e.message}</td>
+                  <td className="px-4 py-2 text-sentinel-body">{e.message}</td>
                 </tr>
               );
             })}

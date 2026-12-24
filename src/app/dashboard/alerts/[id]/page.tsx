@@ -49,18 +49,18 @@ export default async function AlertDetailPage({
           Alerts
         </Link>
         <span aria-hidden>/</span>
-        <span className="font-mono text-slate-300">{alert.id.slice(0, 12)}</span>
+        <span className="font-mono text-sentinel-body">{alert.id.slice(0, 12)}</span>
       </nav>
 
       <header className="surface flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <SeverityBadge severity={alert.severity} pulse />
-          <h1 className="text-headline-md text-white">{alert.title}</h1>
+          <h1 className="text-headline-md text-sentinel-fg">{alert.title}</h1>
           <StatusPill status={status} />
           {alert.acknowledged && <span className="badge badge-accent">Acknowledged</span>}
           {alert.assigneeUid && (
             <span className="flex items-center gap-1.5 border-l border-sentinel-border pl-3 text-[12px] text-sentinel-muted">
-              <span className="grid h-5 w-5 place-items-center rounded-full bg-sentinel-panelHover font-mono text-[10px] font-semibold text-slate-100">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-sentinel-panelHover font-mono text-[10px] font-semibold text-sentinel-fg">
                 {(alert.assigneeName ?? "?").slice(0, 1).toUpperCase()}
               </span>
               Assigned to {alert.assigneeName ?? alert.assigneeUid.slice(0, 8)}
@@ -79,7 +79,7 @@ export default async function AlertDetailPage({
           {event ? (
             <section className="surface p-4">
               <div className="flex items-center justify-between border-b border-sentinel-border pb-3">
-                <h2 className="text-title-md text-white">Event attributes</h2>
+                <h2 className="text-title-md text-sentinel-fg">Event attributes</h2>
                 <span className="font-mono text-[11px] text-sentinel-faint">{event.id}</span>
               </div>
               <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
@@ -106,7 +106,7 @@ export default async function AlertDetailPage({
                   label="User agent"
                   wide
                   value={
-                    <span className="block break-all rounded border border-sentinel-border bg-sentinel-bg px-2 py-1.5 font-mono text-[12px] text-slate-300">
+                    <span className="block break-all rounded border border-sentinel-border bg-sentinel-bg px-2 py-1.5 font-mono text-[12px] text-sentinel-body">
                       {event.userAgent ?? "n/a"}
                     </span>
                   }
@@ -122,7 +122,7 @@ export default async function AlertDetailPage({
                     label="Metadata"
                     wide
                     value={
-                      <pre className="overflow-x-auto rounded border border-sentinel-border bg-sentinel-bg px-2 py-1.5 font-mono text-[11px] text-slate-300">
+                      <pre className="overflow-x-auto rounded border border-sentinel-border bg-sentinel-bg px-2 py-1.5 font-mono text-[11px] text-sentinel-body">
                         {JSON.stringify(event.metadata, null, 2)}
                       </pre>
                     }
@@ -139,7 +139,7 @@ export default async function AlertDetailPage({
           {event && (
             <section className="surface p-4">
               <div className="flex items-center justify-between border-b border-sentinel-border pb-3">
-                <h2 className="text-title-md text-white">AI explanation</h2>
+                <h2 className="text-title-md text-sentinel-fg">AI explanation</h2>
                 <span className="font-mono text-[11px] text-sentinel-faint">
                   plain language, with recommended actions
                 </span>
@@ -157,7 +157,7 @@ export default async function AlertDetailPage({
           {event?.ip && (
             <section className="surface p-4">
               <div className="flex items-center justify-between border-b border-sentinel-border pb-3">
-                <h2 className="text-title-md text-white">Related events</h2>
+                <h2 className="text-title-md text-sentinel-fg">Related events</h2>
                 <span className="font-mono text-[11px] text-sentinel-accent">{event.ip}</span>
               </div>
               {related.length === 0 ? (
@@ -173,7 +173,7 @@ export default async function AlertDetailPage({
                           className={`truncate font-mono text-[12px] ${
                             e.severity === "high" || e.severity === "critical"
                               ? "text-sev-critical"
-                              : "text-slate-200"
+                              : "text-sentinel-body"
                           }`}
                         >
                           {e.route ?? e.type}
@@ -207,7 +207,7 @@ function Detail({
   return (
     <div className={`flex flex-col gap-1 ${wide ? "md:col-span-2" : ""}`}>
       <dt className="kv-label">{label}</dt>
-      <dd className="text-slate-200">{value}</dd>
+      <dd className="text-sentinel-body">{value}</dd>
     </div>
   );
 }

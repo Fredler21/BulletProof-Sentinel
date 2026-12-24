@@ -74,7 +74,7 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-headline-md text-white">Overview</h1>
+          <h1 className="text-headline-md text-sentinel-fg">Overview</h1>
           <p className="mt-1 text-sm text-sentinel-muted">
             What attackers touched in the last 50 events, and what needs a decision.
           </p>
@@ -146,7 +146,7 @@ function ProjectGrid({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white group-hover:text-sentinel-accent">
+                <p className="truncate text-sm font-semibold text-sentinel-fg group-hover:text-sentinel-accent">
                   {p.name}
                 </p>
                 <p className="truncate font-mono text-[11px] text-sentinel-muted">
@@ -160,7 +160,7 @@ function ProjectGrid({
                 <p className="text-[12px] text-sentinel-faint">No attacker IPs yet.</p>
               ) : (
                 ips.map((a) => (
-                  <p key={a.ip} className="font-mono text-[12px] text-slate-300">
+                  <p key={a.ip} className="font-mono text-[12px] text-sentinel-body">
                     {a.ip}
                   </p>
                 ))
@@ -189,7 +189,7 @@ function StatCard({
       ? "text-sev-critical"
       : tone === "warn"
         ? "text-sev-medium"
-        : "text-white";
+        : "text-sentinel-fg";
   return (
     <div className="surface p-4">
       <p className="text-[12px] font-medium text-sentinel-muted">{label}</p>
@@ -215,7 +215,7 @@ function Panel({
   return (
     <section className={`surface ${className ?? ""}`}>
       <header className="flex items-center justify-between border-b border-sentinel-border px-5 py-3">
-        <h2 className="text-title-md text-white">{title}</h2>
+        <h2 className="text-title-md text-sentinel-fg">{title}</h2>
         {href && (
           <Link href={href} className="text-[12px] font-medium text-sentinel-accent hover:underline">
             View all
@@ -235,7 +235,7 @@ function EventTable({
   if (events.length === 0) {
     return (
       <div className="py-6 text-center">
-        <p className="text-sm text-slate-200">No events yet.</p>
+        <p className="text-sm text-sentinel-body">No events yet.</p>
         <p className="mt-1 text-xs text-sentinel-muted">
           Visit a decoy such as /wp-login.php from another browser to see one appear here.
         </p>
@@ -263,11 +263,11 @@ function EventTable({
               <td className="px-2 py-2.5">
                 <SeverityBadge severity={e.severity as ThreatSeverity} />
               </td>
-              <td className="px-2 py-2.5 font-mono text-[12px] text-slate-300">{e.type}</td>
+              <td className="px-2 py-2.5 font-mono text-[12px] text-sentinel-body">{e.type}</td>
               <td className="px-2 py-2.5 font-mono text-[12px] text-sentinel-accent">
                 {e.ip ?? "n/a"}
               </td>
-              <td className="max-w-0 truncate px-5 py-2.5 text-[13px] text-slate-200">
+              <td className="max-w-0 truncate px-5 py-2.5 text-[13px] text-sentinel-body">
                 {e.message}
               </td>
             </tr>
@@ -286,7 +286,7 @@ function AlertList({
   if (alerts.length === 0) {
     return (
       <div className="py-6 text-center">
-        <p className="text-sm text-slate-200">No open alerts.</p>
+        <p className="text-sm text-sentinel-body">No open alerts.</p>
         <p className="mt-1 text-xs text-sentinel-muted">
           High and critical events create alerts automatically.
         </p>
@@ -307,7 +307,7 @@ function AlertList({
                 <TimeAgo timestamp={a.createdAt} />
               </span>
             </div>
-            <p className="mt-2 text-[13px] leading-snug text-slate-100">{a.title}</p>
+            <p className="mt-2 text-[13px] leading-snug text-sentinel-fg">{a.title}</p>
             <p className="mt-1 truncate font-mono text-[11px] text-sentinel-faint">{a.source}</p>
           </Link>
         </li>

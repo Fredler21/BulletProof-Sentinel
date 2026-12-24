@@ -17,7 +17,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Vulnerability Scanner</h1>
+        <h1 className="text-2xl font-semibold text-sentinel-fg">Vulnerability Scanner</h1>
         <p className="text-sm text-sentinel-muted">
           Add an approved asset, then run a scan to analyze TLS, security headers,
           cookies, CORS, and exposed paths.
@@ -28,7 +28,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
 
       <section className="rounded-xl border border-sentinel-border bg-sentinel-panel">
         <header className="border-b border-sentinel-border px-5 py-3">
-          <h2 className="text-sm font-medium text-white">Recent Scans</h2>
+          <h2 className="text-sm font-medium text-sentinel-fg">Recent Scans</h2>
         </header>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -49,7 +49,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
                   <td className="px-5 py-2 text-sentinel-muted">
                     <TimeAgo timestamp={s.createdAt} />
                   </td>
-                  <td className="px-5 py-2 font-mono text-xs text-slate-200">
+                  <td className="px-5 py-2 font-mono text-xs text-sentinel-body">
                     {s.hostname}
                   </td>
                   <td className="px-5 py-2 font-mono text-xs">
@@ -58,10 +58,10 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
                   <td className="px-5 py-2">
                     <SeverityBadge severity={s.severity} />
                   </td>
-                  <td className="px-5 py-2 font-semibold text-white">
+                  <td className="px-5 py-2 font-semibold text-sentinel-fg">
                     {s.score}
                   </td>
-                  <td className="px-5 py-2 text-slate-300">
+                  <td className="px-5 py-2 text-sentinel-body">
                     {s.findings.length}
                   </td>
                   <td className="px-5 py-2 text-right">

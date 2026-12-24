@@ -23,7 +23,7 @@ export function UnblockButton({ ip }: { ip: string }): React.ReactElement {
     <button
       onClick={onClick}
       disabled={busy}
-      className="rounded-md border border-sentinel-border px-3 py-1 text-xs text-slate-200 hover:bg-sentinel-bg disabled:opacity-60"
+      className="rounded-md border border-sentinel-border px-3 py-1 text-xs text-sentinel-body hover:bg-sentinel-bg disabled:opacity-60"
     >
       {busy ? "…" : "Unblock"}
     </button>

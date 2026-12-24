@@ -42,7 +42,7 @@ export function NotesThread({
   return (
     <section className="rounded-xl border border-sentinel-border bg-sentinel-panel">
       <header className="border-b border-sentinel-border px-5 py-3">
-        <h2 className="text-sm font-medium text-white">
+        <h2 className="text-sm font-medium text-sentinel-fg">
           Investigation Notes ({notes.length})
         </h2>
       </header>
@@ -51,14 +51,14 @@ export function NotesThread({
         {notes.map((n) => (
           <li key={n.id} className="px-5 py-3">
             <div className="flex items-baseline justify-between gap-3">
-              <p className="text-xs font-semibold text-slate-100">
+              <p className="text-xs font-semibold text-sentinel-fg">
                 {n.authorName ?? n.authorUid}
               </p>
               <p className="text-[11px] text-sentinel-muted">
                 {new Date(n.createdAt).toLocaleString()}
               </p>
             </div>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-300">
+            <p className="mt-1 whitespace-pre-wrap text-sm text-sentinel-body">
               {n.body}
             </p>
           </li>
@@ -77,7 +77,7 @@ export function NotesThread({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Add a note for the team…"
-            className="w-full resize-y rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-slate-100 outline-none focus:border-sentinel-accent"
+            className="w-full resize-y rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg outline-none focus:border-sentinel-accent"
           />
           <div className="mt-2 flex items-center justify-between">
             {error ? (
@@ -88,7 +88,7 @@ export function NotesThread({
             <button
               type="submit"
               disabled={busy || !body.trim()}
-              className="rounded-md bg-sentinel-accent px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-cyan-300 disabled:opacity-60"
+              className="rounded-md bg-sentinel-accent px-3 py-1.5 text-xs font-medium text-sentinel-onAccent hover:bg-sentinel-accentHover disabled:opacity-60"
             >
               {busy ? "Posting…" : "Post note"}
             </button>

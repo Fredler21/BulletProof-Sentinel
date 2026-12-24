@@ -21,7 +21,7 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-headline-md text-white">Alerts</h1>
+          <h1 className="text-headline-md text-sentinel-fg">Alerts</h1>
           <p className="mt-1 text-sm text-sentinel-muted">
             High and critical events that need a decision. Open one to assign it,
             add notes, or block the source.
@@ -43,7 +43,7 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium text-slate-100">{a.title}</p>
+                    <p className="truncate text-[14px] font-medium text-sentinel-fg">{a.title}</p>
                     <p className="mt-1 truncate font-mono text-[11px] text-sentinel-faint">
                       {a.source}
                     </p>
@@ -71,7 +71,7 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
         })}
         {alerts.length === 0 && (
           <li className="p-8 text-center">
-            <p className="text-sm text-slate-200">No alerts yet.</p>
+            <p className="text-sm text-sentinel-body">No alerts yet.</p>
             <p className="mt-1 text-xs text-sentinel-muted">
               Alerts appear here as soon as a high or critical event is recorded.
             </p>

@@ -118,6 +118,13 @@ async function main() {
       const cssHref = /href="([^"]+.css)"/.exec(loginHtml)?.[1];
       const css = cssHref ? await (await get(cssHref)).text() : "";
       check("app pages ship the Inter and JetBrains Mono webfonts", css.includes("Inter Variable") && css.includes("JetBrains Mono Variable"), cssHref ?? "no stylesheet");
+      const homeHtml = await home.text();
+      check("day shift (light) is the default: no dark class on <html>", !/<html[^>]*class="[^"]*\bdark\b/.test(homeHtml));
+      check("night shift switch is rendered", homeHtml.includes('role="switch"') && homeHtml.includes("Night shift"));
+      const night = await get("/login", { headers: { cookie: "sentinel-theme=dark" } });
+      check("night shift cookie renders the dark theme on the server", /<html[^>]*class="[^"]*\bdark\b/.test(await night.text()));
+      const junk = await get("/login", { headers: { cookie: "sentinel-theme=purple" } });
+      check("unknown theme cookie falls back to day shift", !/<html[^>]*class="[^"]*\bdark\b/.test(await junk.text()));
     }
 
     console.log("\nHoneypot decoys answer without Firestore");

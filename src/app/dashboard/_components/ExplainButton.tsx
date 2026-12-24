@@ -49,11 +49,11 @@ export function ExplainButton({
         {loading ? "Analyzing…" : open ? "Hide AI" : "Explain with AI"}
       </button>
       {open && (
-        <div className="rounded-lg border border-sentinel-border bg-sentinel-bg p-3 text-xs text-slate-200">
+        <div className="rounded-lg border border-sentinel-border bg-sentinel-bg p-3 text-xs text-sentinel-body">
           {error && <p className="text-sentinel-danger">{error}</p>}
           {data && (
             <div className="space-y-2">
-              <p className="text-slate-100">{data.summary}</p>
+              <p className="text-sentinel-fg">{data.summary}</p>
               <p className="text-sentinel-muted">{data.whyItMatters}</p>
               {data.recommendedActions.length > 0 && (
                 <div>

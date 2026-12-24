@@ -145,7 +145,7 @@ export function ScannerActions({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-white">{a.name}</p>
+                  <p className="truncate text-sm font-semibold text-sentinel-fg">{a.name}</p>
                   {a.verified ? (
                     <span className="badge badge-healthy">Verified</span>
                   ) : (
@@ -170,7 +170,7 @@ export function ScannerActions({
                 {a.lastScanAt ? (
                   <span>
                     Last scan: <TimeAgo timestamp={a.lastScanAt} /> · score{" "}
-                    <span className="font-mono text-slate-200">{a.lastScore ?? 0}</span>
+                    <span className="font-mono text-sentinel-body">{a.lastScore ?? 0}</span>
                   </span>
                 ) : (
                   "Never scanned"
@@ -197,7 +197,7 @@ export function ScannerActions({
             </div>
             {openHelp === a.id && !a.verified && a.verificationToken && (
               <div className="mt-3 space-y-2 rounded-md border border-sentinel-border bg-sentinel-bg p-3 text-xs text-sentinel-muted">
-                <p className="text-slate-200">Prove you control {a.hostname}:</p>
+                <p className="text-sentinel-body">Prove you control {a.hostname}:</p>
                 <p>
                   1. Add a DNS TXT record on{" "}
                   <code className="font-mono text-sentinel-accent">_sentinel.{a.hostname}</code>{" "}
@@ -209,7 +209,7 @@ export function ScannerActions({
                     /.well-known/sentinel-verify.txt
                   </code>
                 </p>
-                <pre className="overflow-x-auto rounded border border-sentinel-border bg-sentinel-panel px-3 py-2 font-mono text-[11px] text-slate-100">
+                <pre className="overflow-x-auto rounded border border-sentinel-border bg-sentinel-panel px-3 py-2 font-mono text-[11px] text-sentinel-fg">
                   {a.verificationToken}
                 </pre>
                 <button

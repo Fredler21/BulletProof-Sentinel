@@ -46,8 +46,8 @@ export function AlertWorkflow({
               className={
                 "px-3 py-1.5 text-xs " +
                 (status === s
-                  ? "bg-sentinel-accent text-slate-900"
-                  : "bg-sentinel-bg text-slate-300 hover:bg-sentinel-panel")
+                  ? "bg-sentinel-accent text-sentinel-onAccent"
+                  : "bg-sentinel-bg text-sentinel-body hover:bg-sentinel-panel")
               }
             >
               {s}
@@ -62,7 +62,7 @@ export function AlertWorkflow({
         </span>
         {alert.assigneeUid ? (
           <>
-            <span className="rounded-md bg-sentinel-bg px-2 py-1 text-xs text-slate-200">
+            <span className="rounded-md bg-sentinel-bg px-2 py-1 text-xs text-sentinel-body">
               {alert.assigneeName ?? alert.assigneeUid}
             </span>
             <button
@@ -75,7 +75,7 @@ export function AlertWorkflow({
                 }
               }}
               disabled={busy !== null}
-              className="text-[11px] text-sentinel-muted hover:text-slate-200"
+              className="text-[11px] text-sentinel-muted hover:text-sentinel-body"
             >
               unassign
             </button>
@@ -91,7 +91,7 @@ export function AlertWorkflow({
               }
             }}
             disabled={busy !== null}
-            className="rounded-md border border-sentinel-border px-3 py-1.5 text-xs text-slate-200 hover:bg-sentinel-bg"
+            className="rounded-md border border-sentinel-border px-3 py-1.5 text-xs text-sentinel-body hover:bg-sentinel-bg"
           >
             Assign to me
           </button>

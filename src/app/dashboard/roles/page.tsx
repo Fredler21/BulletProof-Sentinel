@@ -12,10 +12,10 @@ export default async function RolesPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">User Roles</h1>
+        <h1 className="text-2xl font-semibold text-sentinel-fg">User Roles</h1>
         <p className="text-sm text-sentinel-muted">
           Role-based access control. Only Super Admins can change roles. You are{" "}
-          <span className="text-slate-100">{ROLE_LABEL[me.role]}</span>.
+          <span className="text-sentinel-fg">{ROLE_LABEL[me.role]}</span>.
         </p>
       </div>
 
@@ -32,7 +32,7 @@ export default async function RolesPage(): Promise<React.ReactElement> {
           <tbody className="divide-y divide-sentinel-border/60">
             {roles.map((r) => (
               <tr key={r.uid}>
-                <td className="px-4 py-2 text-slate-100">
+                <td className="px-4 py-2 text-sentinel-fg">
                   {r.email ?? <span className="text-sentinel-muted">—</span>}
                 </td>
                 <td className="px-4 py-2 font-mono text-[11px] text-sentinel-muted">

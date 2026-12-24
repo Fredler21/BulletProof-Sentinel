@@ -97,7 +97,7 @@ export default async function HoneypotDetailPage({
         >
           ← All honeypots
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-white">{trap.name}</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-sentinel-fg">{trap.name}</h1>
         <p className="text-sm text-sentinel-muted">{trap.description}</p>
         <p className="mt-2 font-mono text-xs text-sentinel-accent">
           {trap.path}
@@ -117,7 +117,7 @@ export default async function HoneypotDetailPage({
 
       <div className="rounded-xl border border-sentinel-border bg-sentinel-panel">
         <div className="border-b border-sentinel-border px-5 py-3">
-          <h2 className="text-sm font-semibold text-white">
+          <h2 className="text-sm font-semibold text-sentinel-fg">
             Attackers caught by this trap
           </h2>
           <p className="text-xs text-sentinel-muted">
@@ -147,7 +147,7 @@ export default async function HoneypotDetailPage({
                   key={r.ip}
                   className="border-t border-sentinel-border/60 align-top"
                 >
-                  <td className="px-5 py-3 font-mono text-xs text-white">
+                  <td className="px-5 py-3 font-mono text-xs text-sentinel-fg">
                     {r.ip}
                     {r.sampleUsernames.length > 0 && (
                       <div className="mt-1 text-[10px] text-sentinel-muted">
@@ -155,8 +155,8 @@ export default async function HoneypotDetailPage({
                       </div>
                     )}
                   </td>
-                  <td className="px-5 py-3 text-white">{r.hits}</td>
-                  <td className="px-5 py-3 text-white">
+                  <td className="px-5 py-3 text-sentinel-fg">{r.hits}</td>
+                  <td className="px-5 py-3 text-sentinel-fg">
                     {r.credentialAttempts}
                   </td>
                   <td className="px-5 py-3 text-xs text-sentinel-muted">
@@ -208,7 +208,7 @@ function Stat({
       <div className="text-[10px] uppercase tracking-wide text-sentinel-muted">
         {label}
       </div>
-      <div className="mt-1 text-2xl font-semibold text-white">{value}</div>
+      <div className="mt-1 text-2xl font-semibold text-sentinel-fg">{value}</div>
     </div>
   );
 }

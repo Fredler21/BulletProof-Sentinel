@@ -12,7 +12,7 @@ export default async function IncidentsPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Threat Incidents</h1>
+        <h1 className="text-2xl font-semibold text-sentinel-fg">Threat Incidents</h1>
         <p className="text-sm text-sentinel-muted">
           Correlated clusters of related security events. Grouped by source IP
           inside a 30-minute rolling window.
@@ -41,13 +41,13 @@ export default async function IncidentsPage(): Promise<React.ReactElement> {
                 <td className="px-4 py-2 font-mono text-xs text-sentinel-accent">
                   {i.ip ?? "—"}
                 </td>
-                <td className="px-4 py-2 text-slate-200">{i.eventCount}</td>
+                <td className="px-4 py-2 text-sentinel-body">{i.eventCount}</td>
                 <td className="px-4 py-2">
                   <div className="flex flex-wrap gap-1">
                     {i.eventTypes.map((t) => (
                       <span
                         key={t}
-                        className="rounded bg-sentinel-bg px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
+                        className="rounded bg-sentinel-bg px-1.5 py-0.5 font-mono text-[10px] text-sentinel-body"
                       >
                         {t}
                       </span>

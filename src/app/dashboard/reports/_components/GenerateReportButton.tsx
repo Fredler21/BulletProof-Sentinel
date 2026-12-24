@@ -41,7 +41,7 @@ export function GenerateReportButton(): React.ReactElement {
       <select
         value={scope}
         onChange={(e) => setScope(e.target.value as IncidentReportScope)}
-        className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-1.5 text-xs text-slate-100"
+        className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-1.5 text-xs text-sentinel-fg"
       >
         <option value="executive">Executive</option>
         <option value="technical">Technical</option>
@@ -49,7 +49,7 @@ export function GenerateReportButton(): React.ReactElement {
       <select
         value={hours}
         onChange={(e) => setHours(Number(e.target.value))}
-        className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-1.5 text-xs text-slate-100"
+        className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-1.5 text-xs text-sentinel-fg"
       >
         <option value={1}>Last 1h</option>
         <option value={24}>Last 24h</option>
@@ -59,7 +59,7 @@ export function GenerateReportButton(): React.ReactElement {
       <button
         onClick={go}
         disabled={busy}
-        className="rounded-md bg-sentinel-accent px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-cyan-300 disabled:opacity-60"
+        className="rounded-md bg-sentinel-accent px-3 py-1.5 text-xs font-medium text-sentinel-onAccent hover:bg-sentinel-accentHover disabled:opacity-60"
       >
         {busy ? "Generating…" : "Generate report"}
       </button>

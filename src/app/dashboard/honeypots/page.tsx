@@ -16,7 +16,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Honeypots</h1>
+        <h1 className="text-2xl font-semibold text-sentinel-fg">Honeypots</h1>
         <p className="text-sm text-sentinel-muted">
           Deployed decoys monitoring suspicious access patterns. Click a card
           to see the IPs that triggered it and block them.
@@ -44,7 +44,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
                 className="group rounded-xl border border-sentinel-border bg-sentinel-panel p-5 transition hover:border-sentinel-accent hover:bg-sentinel-panel/70"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-white group-hover:text-sentinel-accent">
+                  <h3 className="text-sm font-semibold text-sentinel-fg group-hover:text-sentinel-accent">
                     {p.name}
                   </h3>
                   <span className="rounded-full border border-sentinel-border px-2 py-0.5 text-[10px] uppercase tracking-wide text-sentinel-muted">
@@ -58,7 +58,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
                   /api/v1/trap/{p.id}
                 </p>
                 <div className="mt-4 flex items-end justify-between">
-                  <p className="text-2xl font-semibold text-white">
+                  <p className="text-2xl font-semibold text-sentinel-fg">
                     {p.hits}{" "}
                     <span className="text-xs font-normal text-sentinel-muted">
                       hits
@@ -92,7 +92,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
               className="group rounded-xl border border-sentinel-border bg-sentinel-panel p-5 transition hover:border-sentinel-accent hover:bg-sentinel-panel/70"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-white group-hover:text-sentinel-accent">
+                <h3 className="text-sm font-semibold text-sentinel-fg group-hover:text-sentinel-accent">
                   {t.name}
                 </h3>
                 <span className="rounded-full border border-sentinel-border px-2 py-0.5 text-[10px] uppercase tracking-wide text-sentinel-muted">
@@ -104,7 +104,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
                 {t.path}
               </p>
               <div className="mt-4 flex items-end justify-between">
-                <p className="text-2xl font-semibold text-white">
+                <p className="text-2xl font-semibold text-sentinel-fg">
                   {t.hits}{" "}
                   <span className="text-xs font-normal text-sentinel-muted">
                     hits

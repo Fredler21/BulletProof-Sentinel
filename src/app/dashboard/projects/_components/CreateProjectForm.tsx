@@ -63,14 +63,14 @@ export function CreateProjectForm(): React.ReactElement {
           placeholder="Project name (e.g. edlight.org)"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="rounded-lg border border-sentinel-border bg-black/30 px-3 py-2 text-sm text-white placeholder-sentinel-muted/60 focus:border-sentinel-accent focus:outline-none"
+          className="rounded-lg border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg placeholder-sentinel-muted/60 focus:border-sentinel-accent focus:outline-none"
         />
         <input
           type="text"
           placeholder="Domain (optional, e.g. security.edlight.org)"
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
-          className="rounded-lg border border-sentinel-border bg-black/30 px-3 py-2 text-sm text-white placeholder-sentinel-muted/60 focus:border-sentinel-accent focus:outline-none"
+          className="rounded-lg border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg placeholder-sentinel-muted/60 focus:border-sentinel-accent focus:outline-none"
         />
         <button
           type="submit"
@@ -81,29 +81,29 @@ export function CreateProjectForm(): React.ReactElement {
         </button>
       </form>
       {error && (
-        <p className="mt-3 text-xs text-red-400">{error}</p>
+        <p className="mt-3 text-xs text-sev-critical">{error}</p>
       )}
 
       {createdKey && (
-        <div className="mt-4 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4">
-          <p className="text-xs uppercase tracking-wide text-emerald-300">
+        <div className="mt-4 rounded-lg border border-sev-healthy/40 bg-sev-healthy/5 p-4">
+          <p className="text-xs uppercase tracking-wide text-sev-healthy">
             API key for {createdName} — copy it now, it won&rsquo;t be shown again
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="flex-1 truncate rounded border border-emerald-500/40 bg-black/40 px-3 py-2 font-mono text-xs text-emerald-200">
+            <code className="flex-1 truncate rounded border border-sev-healthy/40 bg-sentinel-bg px-3 py-2 font-mono text-xs text-sev-healthy">
               {createdKey}
             </code>
             <button
               type="button"
               onClick={copyKey}
-              className="rounded border border-emerald-500/40 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/10"
+              className="rounded border border-sev-healthy/40 px-3 py-2 text-xs font-semibold text-sev-healthy hover:bg-sev-healthy/10"
             >
               Copy
             </button>
             <button
               type="button"
               onClick={() => setCreatedKey(null)}
-              className="rounded border border-sentinel-border px-3 py-2 text-xs text-sentinel-muted hover:text-white"
+              className="rounded border border-sentinel-border px-3 py-2 text-xs text-sentinel-muted hover:text-sentinel-fg"
             >
               Dismiss
             </button>

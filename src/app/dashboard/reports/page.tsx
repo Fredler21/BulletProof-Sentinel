@@ -13,7 +13,7 @@ export default async function ReportsPage(): Promise<React.ReactElement> {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-white">AI Incident Reports</h1>
+          <h1 className="text-2xl font-semibold text-sentinel-fg">AI Incident Reports</h1>
           <p className="text-sm text-sentinel-muted">
             Generate executive or technical reports from recent activity.
           </p>
@@ -37,7 +37,7 @@ export default async function ReportsPage(): Promise<React.ReactElement> {
                     <TimeAgo timestamp={r.createdAt} /> · {r.model}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-sm font-semibold text-white">
+                <p className="mt-1 truncate text-sm font-semibold text-sentinel-fg">
                   {r.title}
                 </p>
                 <p className="mt-0.5 text-xs text-sentinel-muted">
@@ -58,7 +58,7 @@ export default async function ReportsPage(): Promise<React.ReactElement> {
         ))}
         {reports.length === 0 && (
           <li className="rounded-xl border border-dashed border-sentinel-border bg-sentinel-panel/40 p-6 text-center text-sm text-sentinel-muted">
-            No reports yet. Click <span className="text-slate-200">Generate report</span> to create one.
+            No reports yet. Click <span className="text-sentinel-body">Generate report</span> to create one.
           </li>
         )}
       </ul>

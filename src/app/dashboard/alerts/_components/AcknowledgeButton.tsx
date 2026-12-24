@@ -29,7 +29,7 @@ export function AcknowledgeButton({
     <button
       onClick={onClick}
       disabled={loading}
-      className="rounded-md border border-sentinel-border px-3 py-1.5 text-xs text-slate-200 hover:bg-sentinel-bg disabled:opacity-60"
+      className="rounded-md border border-sentinel-border px-3 py-1.5 text-xs text-sentinel-body hover:bg-sentinel-bg disabled:opacity-60"
     >
       {loading ? "…" : "Acknowledge"}
     </button>

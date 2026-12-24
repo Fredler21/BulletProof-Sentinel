@@ -43,7 +43,7 @@ export function RoleSelect({
           setBusy(false);
         }
       }}
-      className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-1 text-xs text-slate-100 disabled:opacity-60"
+      className="rounded-md border border-sentinel-border bg-sentinel-bg px-2 py-1 text-xs text-sentinel-fg disabled:opacity-60"
     >
       {ROLES.map((r) => (
         <option key={r} value={r}>

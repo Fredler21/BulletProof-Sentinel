@@ -16,7 +16,9 @@ export type IconName =
   | "logout"
   | "shield"
   | "check"
-  | "info";
+  | "info"
+  | "sun"
+  | "moon";
 
 const PATHS: Record<IconName, string[]> = {
   overview: [
@@ -79,6 +81,18 @@ const PATHS: Record<IconName, string[]> = {
   shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m9 12 2 2 4-4"],
   check: ["M20 6 9 17l-5-5"],
   info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"],
+  sun: [
+    "M12 3v2",
+    "M12 19v2",
+    "m5.6 5.6 1.4 1.4",
+    "m17 17 1.4 1.4",
+    "M3 12h2",
+    "M19 12h2",
+    "m5.6 18.4 1.4-1.4",
+    "m17 7 1.4-1.4",
+    "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  ],
+  moon: ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"],
 };
 
 export function Icon({

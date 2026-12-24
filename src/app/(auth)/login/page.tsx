@@ -50,7 +50,7 @@ export default function LoginPage(): React.ReactElement {
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-sentinel-faint">
           Operator access
         </p>
-        <h1 className="mt-2 text-xl font-semibold tracking-tight text-white">
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-sentinel-fg">
           Sign in to Sentinel
         </h1>
         <p className="mt-1 text-sm text-sentinel-muted">

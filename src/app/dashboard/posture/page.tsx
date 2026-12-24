@@ -11,7 +11,7 @@ const PRIORITY_STYLE: Record<string, string> = {
   critical: "border-sentinel-danger/50 bg-sentinel-danger/10 text-sentinel-danger",
   high: "border-sentinel-warn/50 bg-sentinel-warn/10 text-sentinel-warn",
   medium: "border-sentinel-accent/40 bg-sentinel-accent/10 text-sentinel-accent",
-  low: "border-sentinel-border bg-sentinel-bg text-slate-300",
+  low: "border-sentinel-border bg-sentinel-bg text-sentinel-body",
 };
 
 const LIKELIHOOD_STYLE: Record<string, string> = {
@@ -33,7 +33,7 @@ export default async function PosturePage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">
+        <h1 className="text-2xl font-semibold text-sentinel-fg">
           Security Posture Brief
         </h1>
         <p className="text-sm text-sentinel-muted">
@@ -46,8 +46,8 @@ export default async function PosturePage(): Promise<React.ReactElement> {
         <h2 className="text-sm font-medium uppercase tracking-wide text-sentinel-muted">
           Overall Posture
         </h2>
-        <p className="mt-2 text-slate-100">{brief.summary}</p>
-        <ul className="mt-4 space-y-1 text-sm text-slate-300">
+        <p className="mt-2 text-sentinel-fg">{brief.summary}</p>
+        <ul className="mt-4 space-y-1 text-sm text-sentinel-body">
           {brief.topRisks.map((r, i) => (
             <li key={i}>• {r}</li>
           ))}
@@ -70,12 +70,12 @@ export default async function PosturePage(): Promise<React.ReactElement> {
                 >
                   {r.priority}
                 </span>
-                <span className="rounded bg-sentinel-panel px-2 py-0.5 text-[10px] text-slate-300">
+                <span className="rounded bg-sentinel-panel px-2 py-0.5 text-[10px] text-sentinel-body">
                   {r.category}
                 </span>
-                <p className="text-sm font-medium text-white">{r.title}</p>
+                <p className="text-sm font-medium text-sentinel-fg">{r.title}</p>
               </div>
-              <p className="mt-1 text-sm text-slate-300">{r.rationale}</p>
+              <p className="mt-1 text-sm text-sentinel-body">{r.rationale}</p>
             </li>
           ))}
         </ul>
@@ -92,14 +92,14 @@ export default async function PosturePage(): Promise<React.ReactElement> {
               className="rounded-lg border border-sentinel-border/60 bg-sentinel-bg p-3"
             >
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm font-medium text-white">{p.title}</p>
+                <p className="text-sm font-medium text-sentinel-fg">{p.title}</p>
                 <span
                   className={`text-[10px] uppercase tracking-wide ${LIKELIHOOD_STYLE[p.likelihood] ?? LIKELIHOOD_STYLE.medium}`}
                 >
                   {p.likelihood} likelihood
                 </span>
               </div>
-              <p className="mt-1 text-sm text-slate-300">{p.reasoning}</p>
+              <p className="mt-1 text-sm text-sentinel-body">{p.reasoning}</p>
             </li>
           ))}
         </ul>
