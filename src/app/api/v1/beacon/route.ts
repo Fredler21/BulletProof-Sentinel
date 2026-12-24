@@ -5,6 +5,7 @@ import { bumpProjectHits, findProjectByApiKey } from "@/lib/server/projects";
 import { isIpBlocked } from "@/lib/server/blocklist";
 import { checkRateLimit, shouldRecordHoneypotHit } from "@/lib/server/quotaGuard";
 import { getRequestIp, getRequestUserAgent } from "@/lib/server/request";
+import { maybeTriggerApiKeyTripwire } from "@/lib/server/tripwires";
 import type { BeaconPayload, ThreatSeverity } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -47,7 +48,7 @@ export async function OPTIONS(): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   const apiKey = readApiKey(req);
-  if (!apiKey || !apiKey.startsWith("bps_") || apiKey.length > 128) {
+  if (!apiKey || apiKey.length > 128) {
     return withCors(
       NextResponse.json(
         { ok: false, error: "missing_api_key" },
@@ -56,11 +57,21 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const project = await findProjectByApiKey(apiKey);
+  const project = apiKey.startsWith("bps_")
+    ? await findProjectByApiKey(apiKey)
+    : null;
   if (!project) {
+    // A key that matches no project may be a tripwire someone planted on
+    // purpose; a use of it is the signal. The caller still gets a plain 401.
+    await maybeTriggerApiKeyTripwire(apiKey, {
+      ip: getRequestIp(req),
+      userAgent: getRequestUserAgent(req),
+      referer: req.headers.get("referer"),
+      method: "POST",
+    });
     return withCors(
       NextResponse.json(
-        { ok: false, error: "invalid_api_key" },
+        { ok: false, error: apiKey.startsWith("bps_") ? "invalid_api_key" : "missing_api_key" },
         { status: 401 },
       ),
     );

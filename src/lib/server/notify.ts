@@ -1,12 +1,12 @@
+import { getIntegrationSettings } from "@/lib/server/integrations";
 import type { AlertItem, SecurityEvent, ThreatSeverity } from "@/lib/types";
 
 /**
- * Outbound alert notifications. Set ALERT_WEBHOOK_URL to a Slack incoming
- * webhook, a Discord webhook, or any endpoint that accepts JSON. The payload
- * carries both `text` (Slack) and `content` (Discord) so either works without
- * configuration, plus a structured `alert` object for custom receivers.
- *
- * ALERT_WEBHOOK_MIN_SEVERITY (default "high") filters what gets sent.
+ * Outbound alert notifications. The webhook saved on the Integrations page
+ * is used first; ALERT_WEBHOOK_URL (with ALERT_WEBHOOK_MIN_SEVERITY,
+ * default "high") is the fallback. The payload carries both `text` (Slack)
+ * and `content` (Discord) so either works without configuration, plus a
+ * structured `alert` object for custom receivers.
  */
 
 const WEIGHT: Record<ThreatSeverity, number> = {
@@ -16,14 +16,42 @@ const WEIGHT: Record<ThreatSeverity, number> = {
   critical: 3,
 };
 
-function minSeverity(): ThreatSeverity {
+export interface WebhookTarget {
+  url: string;
+  minSeverity: ThreatSeverity;
+  source: "settings" | "env";
+}
+
+function envMinSeverity(): ThreatSeverity {
   const raw = (process.env.ALERT_WEBHOOK_MIN_SEVERITY ?? "high").toLowerCase();
   return raw in WEIGHT ? (raw as ThreatSeverity) : "high";
 }
 
-export function shouldNotify(severity: ThreatSeverity): boolean {
-  if (!process.env.ALERT_WEBHOOK_URL) return false;
-  return WEIGHT[severity] >= WEIGHT[minSeverity()];
+export function envWebhookTarget(): WebhookTarget | null {
+  const url = process.env.ALERT_WEBHOOK_URL?.trim();
+  if (!url) return null;
+  return { url, minSeverity: envMinSeverity(), source: "env" };
+}
+
+/** Saved settings first, then the environment. Never throws. */
+export async function resolveWebhookTarget(): Promise<WebhookTarget | null> {
+  try {
+    const settings = await getIntegrationSettings();
+    if (settings.webhookEnabled && settings.webhookUrl) {
+      return { url: settings.webhookUrl, minSeverity: settings.minSeverity, source: "settings" };
+    }
+  } catch {
+    /* fall through to the environment */
+  }
+  return envWebhookTarget();
+}
+
+export function shouldNotify(
+  severity: ThreatSeverity,
+  target: WebhookTarget | null,
+): boolean {
+  if (!target) return false;
+  return WEIGHT[severity] >= WEIGHT[target.minSeverity];
 }
 
 export function formatAlertText(
@@ -42,31 +70,39 @@ export function formatAlertText(
   return lines.join("\n");
 }
 
+/** The JSON body a receiver gets; the test button sends the same shape. */
+export function buildWebhookPayload(
+  alert: AlertItem,
+  event: SecurityEvent | null,
+): Record<string, unknown> {
+  const text = formatAlertText(alert, event);
+  return {
+    text,
+    content: text,
+    username: "Bulletproof Sentinel",
+    alert: {
+      id: alert.id,
+      title: alert.title,
+      severity: alert.severity,
+      source: alert.source,
+      createdAt: alert.createdAt,
+      ip: event?.ip ?? null,
+      route: event?.route ?? null,
+    },
+  };
+}
+
 export async function notifyAlert(
   alert: AlertItem,
   event: SecurityEvent | null,
 ): Promise<void> {
-  const url = process.env.ALERT_WEBHOOK_URL;
-  if (!url || !shouldNotify(alert.severity)) return;
-  const text = formatAlertText(alert, event);
+  const target = await resolveWebhookTarget();
+  if (!target || !shouldNotify(alert.severity, target)) return;
   try {
-    await fetch(url, {
+    await fetch(target.url, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        text,
-        content: text,
-        username: "Bulletproof Sentinel",
-        alert: {
-          id: alert.id,
-          title: alert.title,
-          severity: alert.severity,
-          source: alert.source,
-          createdAt: alert.createdAt,
-          ip: event?.ip ?? null,
-          route: event?.route ?? null,
-        },
-      }),
+      body: JSON.stringify(buildWebhookPayload(alert, event)),
       signal: AbortSignal.timeout(4000),
     });
   } catch (err) {

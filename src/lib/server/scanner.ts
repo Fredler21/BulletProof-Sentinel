@@ -5,6 +5,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { assertPublicHttpUrl, UnsafeUrlError } from "@/lib/server/urlSafety";
 import type {
   Asset,
+  QuickCheckResult,
   ScanFinding,
   ScanResult,
   ThreatSeverity,
@@ -443,21 +444,14 @@ async function probeExposedPaths(
 
 // --- Public entrypoint ---
 
-export async function runScan(
-  asset: Asset,
-  ownerUid: string,
-): Promise<ScanResult> {
+/**
+ * The read-only half of a scan: one GET to the URL plus a TLS handshake,
+ * then header, cookie, CORS, disclosure and certificate analysis. Nothing is
+ * written, so the quick check on the scanner page can reuse it for a URL
+ * that is not a saved asset.
+ */
+export async function runPassiveChecks(url: URL): Promise<QuickCheckResult> {
   const startedAt = Date.now();
-  // Re-validate on every scan: the DNS answer may have changed since the asset
-  // was added, and a stored URL must never let us reach a private address.
-  let url: URL;
-  try {
-    url = await assertPublicHttpUrl(asset.url);
-  } catch (err) {
-    if (err instanceof UnsafeUrlError) throw err;
-    throw new UnsafeUrlError("Asset URL is no longer scannable");
-  }
-
   const findings: ScanFinding[] = [];
   analyzeTls(url, findings);
 
@@ -483,8 +477,39 @@ export async function runScan(
     analyzeCors(main.headers, findings);
   }
   analyzeCertificate(cert, findings);
-
   const disclosure = analyzeDisclosure(main.headers, findings);
+
+  return {
+    url: url.toString(),
+    hostname: url.hostname,
+    statusCode: main.status,
+    serverHeader: disclosure.serverHeader,
+    poweredByHeader: disclosure.poweredByHeader,
+    responseHeaders: main.headers,
+    findings,
+    score: totalScore(findings),
+    severity: findings.length === 0 ? "low" : maxSeverity(findings),
+    durationMs: Date.now() - startedAt,
+  };
+}
+
+export async function runScan(
+  asset: Asset,
+  ownerUid: string,
+): Promise<ScanResult> {
+  const startedAt = Date.now();
+  // Re-validate on every scan: the DNS answer may have changed since the asset
+  // was added, and a stored URL must never let us reach a private address.
+  let url: URL;
+  try {
+    url = await assertPublicHttpUrl(asset.url);
+  } catch (err) {
+    if (err instanceof UnsafeUrlError) throw err;
+    throw new UnsafeUrlError("Asset URL is no longer scannable");
+  }
+
+  const passive = await runPassiveChecks(url);
+  const findings = passive.findings;
   // Active probing of sensitive paths only on hosts the owner has verified.
   if (asset.verified) {
     await probeExposedPaths(url, findings);
@@ -503,10 +528,10 @@ export async function runScan(
     hostname: asset.hostname,
     createdAt: startedAt,
     durationMs: Date.now() - startedAt,
-    statusCode: main.status,
-    serverHeader: disclosure.serverHeader,
-    poweredByHeader: disclosure.poweredByHeader,
-    responseHeaders: main.headers,
+    statusCode: passive.statusCode,
+    serverHeader: passive.serverHeader,
+    poweredByHeader: passive.poweredByHeader,
+    responseHeaders: passive.responseHeaders,
     findings,
     score,
     severity,

@@ -4,6 +4,7 @@ import { requireSessionUser } from "@/lib/server/session";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
 import { ScannerActions } from "@/app/dashboard/scanner/_components/ScannerActions";
+import { QuickCheck } from "@/app/dashboard/scanner/_components/QuickCheck";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
           cookies, CORS, and exposed paths.
         </p>
       </div>
+
+      <QuickCheck />
 
       <ScannerActions assets={assets} />
 

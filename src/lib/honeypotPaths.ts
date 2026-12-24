@@ -55,6 +55,7 @@ export function isHoneypotPath(pathname: string): boolean {
   return (
     pathname.startsWith("/honeypot/") ||
     pathname.startsWith("/api/honeypot/") ||
-    pathname.startsWith("/api/v1/trap/")
+    pathname.startsWith("/api/v1/trap/") ||
+    pathname.startsWith("/t/")
   );
 }
