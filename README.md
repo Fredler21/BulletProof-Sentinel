@@ -157,14 +157,14 @@ The end-to-end suite sets `SENTINEL_FAKE_FIREBASE=1`, which swaps Firestore and 
 
 ## Design
 
-The console borrows the layout that classic honeypot consoles have used for years: a deep green brand band across the top carries the logo, a global search box, the section tabs and the page title, and white cards float over the bottom edge of that band on a soft grey canvas. It ships in two shifts:
+The console is a navy sidebar on the left and a cool grey canvas on the right. The sidebar carries the logo, the navigation grouped by job (Monitor, Defend, Assess, Intelligence and, for admins, Admin) and the signed in operator. A slim top bar holds the global search, the monitoring dot and the sign out button. Page titles sit plainly on the canvas above white cards. It ships in two shifts:
 
-* **Day shift** is the default: a grey canvas, white cards with one pixel borders and a soft shadow, dark slate text and a green accent.
-* **Night shift** is one switch away, in the band of every page, for long sessions in dim rooms. The band turns a deeper green, the canvas near black. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
+* **Day shift** is the default: a grey canvas, white cards with one pixel borders and a soft shadow, dark slate text and an indigo accent.
+* **Night shift** is one switch away, in the top bar of every page, for long sessions in dim rooms. The canvas turns near black, the cards deep navy, the accent a lighter indigo. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
 
-Alerts are rows with a round severity disc, honeypots are small tiles with a live status dot, and data tables scroll inside their card on narrow screens. Every page was checked at 360 by 800 (Android phones), 768 by 1024 and 1024 by 1366 (iPads) and 1440 by 900 (laptops) in both shifts; the section tabs scroll sideways on phones and the rest of the sections fold into one column.
+On tablets the sidebar collapses to an icon rail. On phones it disappears: a bottom tab bar pins Overview, Alerts, Events and Honeypots and a More sheet lists every other section. Alerts are rows with a round severity disc, honeypots are small tiles with a live status dot, and data tables scroll inside their card on narrow screens. Every page was checked at 360 by 800 (Android phones), 768 by 1024 and 1024 by 1366 (iPads) and 1440 by 900 (laptops) in both shifts.
 
-Both shifts share Inter for the interface, JetBrains Mono for addresses, paths and counters, twelve pixel cards and a five step severity scale (red, orange, amber, blue, green). The Live console stays dark in both shifts, because it is a terminal. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes (`surface`, `page-head`, `sev-disc`, `table`) are in `globals.css` too. The Stitch project that holds the reference screens is named Bulletproof Sentinel AI.
+Both shifts share Inter for the interface, JetBrains Mono for addresses, paths and counters, twelve pixel cards and a five step severity scale (rose, orange, amber, sky, teal). The Live console stays dark in both shifts, because it is a terminal. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes (`surface`, `page-head`, `sev-disc`, `table`) are in `globals.css` too. The Stitch project that holds the reference screens is named Bulletproof Sentinel AI; its design system is the indigo one and it holds the Overview (desktop and phone) and Live console reference screens.
 
 ## Status
 
