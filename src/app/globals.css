@@ -5,57 +5,57 @@
 /* ---------- Shifts ----------
    Day shift (light) is the default. Night shift adds `.dark` to <html>.
    Values are RGB triplets so Tailwind opacity modifiers keep working.
-   The band is the deep green strip across the top of every console page. */
+   The band tokens colour the navy sidebar and the dark hero surfaces. */
 :root {
   color-scheme: light;
-  --s-bg: 243 245 247;
-  --s-panel: 255 255 255;
-  --s-panel-hover: 246 248 250;
-  --s-border: 228 232 237;
-  --s-border-strong: 203 211 220;
-  --s-accent: 15 157 99;
-  --s-accent-hover: 11 127 80;
-  --s-accent-muted: 209 243 226;
-  --s-on-accent: 255 255 255;
-  --s-band: 10 138 92;
-  --s-band-deep: 7 110 73;
-  --s-on-band: 255 255 255;
-  --s-fg: 21 32 43;
-  --s-body: 59 71 84;
-  --s-muted: 92 107 122;
-  --s-faint: 133 147 161;
-  --s-dim: 160 172 184;
-  --sev-critical: 229 72 77;
-  --sev-high: 240 112 45;
-  --sev-medium: 217 150 14;
-  --sev-low: 48 127 226;
-  --sev-healthy: 22 163 96;
+  --s-bg:245 247 251;
+  --s-panel:255 255 255;
+  --s-panel-hover:247 249 252;
+  --s-border:226 232 240;
+  --s-border-strong:203 213 225;
+  --s-accent:79 70 229;
+  --s-accent-hover:67 56 202;
+  --s-accent-muted:224 231 255;
+  --s-on-accent:255 255 255;
+  --s-band:15 23 42;
+  --s-band-deep:9 14 30;
+  --s-on-band:226 232 240;
+  --s-fg:15 23 42;
+  --s-body:51 65 85;
+  --s-muted:100 116 139;
+  --s-faint:148 163 184;
+  --s-dim:203 213 225;
+  --sev-critical:225 29 72;
+  --sev-high:234 88 12;
+  --sev-medium:217 119 6;
+  --sev-low:2 132 199;
+  --sev-healthy:13 148 136;
 }
 
 .dark {
   color-scheme: dark;
-  --s-bg: 11 16 20;
-  --s-panel: 19 26 32;
-  --s-panel-hover: 26 35 43;
-  --s-border: 34 45 55;
-  --s-border-strong: 58 72 86;
-  --s-accent: 52 211 153;
-  --s-accent-hover: 16 185 129;
-  --s-accent-muted: 6 78 59;
-  --s-on-accent: 11 16 20;
-  --s-band: 12 74 56;
-  --s-band-deep: 8 52 40;
-  --s-on-band: 236 253 245;
-  --s-fg: 241 245 249;
-  --s-body: 203 213 225;
-  --s-muted: 148 163 184;
-  --s-faint: 100 116 139;
-  --s-dim: 71 85 105;
-  --sev-critical: 248 113 113;
-  --sev-high: 251 146 60;
-  --sev-medium: 251 191 36;
-  --sev-low: 96 165 250;
-  --sev-healthy: 52 211 153;
+  --s-bg:9 13 24;
+  --s-panel:15 21 36;
+  --s-panel-hover:20 28 46;
+  --s-border:30 41 59;
+  --s-border-strong:51 65 85;
+  --s-accent:129 140 248;
+  --s-accent-hover:165 180 252;
+  --s-accent-muted:49 46 129;
+  --s-on-accent:9 13 24;
+  --s-band:7 10 20;
+  --s-band-deep:4 6 14;
+  --s-on-band:226 232 240;
+  --s-fg:241 245 249;
+  --s-body:203 213 225;
+  --s-muted:148 163 184;
+  --s-faint:100 116 139;
+  --s-dim:71 85 105;
+  --sev-critical:251 113 133;
+  --sev-high:251 146 60;
+  --sev-medium:251 191 36;
+  --sev-low:56 189 248;
+  --sev-healthy:45 212 191;
 }
 
 html,
