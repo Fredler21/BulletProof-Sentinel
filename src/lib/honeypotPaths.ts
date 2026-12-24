@@ -80,3 +80,21 @@ export function isHoneypotPath(pathname: string): boolean {
     pathname.startsWith("/t/")
   );
 }
+
+/**
+ * Where a decoy login form sends the visitor after a failed attempt: the
+ * public path the form was posted from, read from the referer and accepted
+ * only when it is a known fake-login path, or a realistic default.
+ */
+export function decoyReturnPath(h: Headers, fallback: string): string {
+  const ref = h.get("referer");
+  if (ref) {
+    try {
+      const p = new URL(ref).pathname;
+      if (FAKE_LOGIN_SET.has(p)) return p;
+    } catch {
+      /* not a url */
+    }
+  }
+  return fallback;
+}

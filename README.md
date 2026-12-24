@@ -141,6 +141,8 @@ Seven built-in traps are registered on first run and show up on the Honeypots pa
 * Playful mode (default): decoys taunt the visitor and announce the trap with `X-Sentinel-*` headers. Good for demos.
 * Stealth mode (`HONEYPOT_STEALTH=true`): decoys look like real leaked files and real error pages, with no Sentinel branding anywhere. Use this in production so an attacker cannot tell they were caught.
 
+The three decoy logins are plain HTML documents served by route handlers, not React pages: no framework payload, no utility classes and no router tree, and nothing in the markup names the product. Their forms post to the public path a real install would use (`/wp-login.php`, `/admin`, `/phpmyadmin/index.php`) and bounce back with the error message the real software shows. The e2e run asserts that none of them mention the product or the word honeypot anywhere in their HTML.
+
 Logged in operators are never recorded when they visit a decoy, so you can test freely. Trap hits are deduplicated per address for ten minutes and rate limited to six per minute per address so a scanner cannot burn your Firestore quota. If Firestore is down the decoys still answer; only the logging is skipped.
 
 ## Scanner

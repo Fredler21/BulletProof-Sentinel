@@ -145,6 +145,10 @@ async function main() {
       const wpText = await wp.text();
       check("/wp-login.php renders the fake WordPress form", wp.status === 200 && wpText.includes("WordPress"), String(wp.status));
       check("/wp-login.php never carries the product name in its title", /<title>Log In[^<]*WordPress<\/title>/.test(wpText) && !/<title>[^<]*Sentinel/i.test(wpText), (wpText.match(/<title>[^<]*<\/title>/) || [""])[0]);
+      for (const decoyPath of ["/wp-login.php", "/admin", "/phpmyadmin"]) {
+        const decoyHtml = await (await get(decoyPath, { headers: { "x-forwarded-for": "198.51.100.124" } })).text();
+        check(`${decoyPath} never names the product anywhere in its markup`, !/sentinel/i.test(decoyHtml) && !/honeypot/i.test(decoyHtml) && !/intrusion detection/i.test(decoyHtml), (decoyHtml.match(/.{0,40}(sentinel|honeypot).{0,40}/i) || [""])[0]);
+      }
       const admin = await get("/admin");
       check("/admin renders the fake admin console", admin.status === 200 && (await admin.text()).includes("Admin Console"), String(admin.status));
       const users = await get("/api/honeypot/v1/users");
@@ -158,6 +162,11 @@ async function main() {
         body: "log=admin&pwd=hunter2",
       });
       check("credential attempt redirects back with err=1", creds.status === 303 && (creds.headers.get("location") ?? "").includes("err=1"), String(creds.status));
+      for (const [publicPath, body] of [["/wp-login.php", "log=editor&pwd=letmein&wp-submit=Log+In"], ["/admin", "username=root&password=toor"], ["/pma", "pma_username=root&pma_password=root&server=1"]]) {
+        const pub = await fetch(base + publicPath, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": "198.51.100.123", "user-agent": "e2e-public-post", referer: base + publicPath }, body });
+        const loc = pub.headers.get("location") ?? "";
+        check(`${publicPath} accepts the decoy form on its public path`, pub.status === 303 && loc.includes(publicPath + "?err=1") && !/honeypot/i.test(loc), `${pub.status} ${loc}`);
+      }
     }
 
     console.log("\nAuthentication and roles");
