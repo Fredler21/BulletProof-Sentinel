@@ -120,59 +120,26 @@ body {
   display: none;
 }
 
-/* ---------- Band ----------
-   The page header lives inside the band. `.page-head` paints the band colour
-   edge to edge behind itself (box-shadow spread, clipped vertically) so the
-   title block can be any height, and the card after it is pulled up to
-   overlap the band bottom. */
+/* ---------- Navy surfaces and page headers ----------
+   `.band` is the navy used by the sidebar and the hero surfaces. `.page-head`
+   is the title block at the top of every console page: plain, on the canvas. */
 .band {
   background-color: rgb(var(--s-band));
   color: rgb(var(--s-on-band));
 }
+.hero-glow {
+  background-image:
+    radial-gradient(60rem 28rem at 15% -10%, rgb(var(--s-accent) / 0.35), transparent 60%),
+    radial-gradient(40rem 24rem at 95% 10%, rgb(14 165 233 / 0.18), transparent 55%);
+}
 .page-head {
-  position: relative;
-  z-index: 0;
-  margin-top: -1.5rem;
-  padding: 1.25rem 0 3.25rem;
-  color: rgb(var(--s-on-band));
-  background-color: rgb(var(--s-band));
-  box-shadow: 0 0 0 100vmax rgb(var(--s-band));
-  clip-path: inset(0 -100vmax);
+  padding-bottom: 0.25rem;
 }
 .page-head h1 {
-  color: rgb(var(--s-on-band));
+  color: rgb(var(--s-fg));
 }
 .page-head p {
-  color: rgb(var(--s-on-band) / 0.78);
-}
-.page-head a:not([class*="btn"]) {
-  color: rgb(var(--s-on-band));
-}
-.page-head .btn-secondary {
-  background-color: rgb(var(--s-on-band) / 0.14);
-  border-color: rgb(var(--s-on-band) / 0.28);
-  color: rgb(var(--s-on-band));
-}
-.page-head .btn-secondary:hover {
-  background-color: rgb(var(--s-on-band) / 0.22);
-}
-.page-head .btn-ghost {
-  border-color: rgb(var(--s-on-band) / 0.28);
-  color: rgb(var(--s-on-band));
-}
-.page-head .btn-ghost:hover {
-  background-color: rgb(var(--s-on-band) / 0.14);
-  color: rgb(var(--s-on-band));
-}
-.page-head .badge-muted {
-  background-color: rgb(var(--s-on-band) / 0.14);
-  border-color: rgb(var(--s-on-band) / 0.28);
-  color: rgb(var(--s-on-band));
-}
-.page-head + * {
-  position: relative;
-  z-index: 1;
-  margin-top: -2rem !important;
+  color: rgb(var(--s-muted));
 }
 
 /* ---------- Components (Stitch design system) ---------- */
@@ -221,10 +188,7 @@ body {
   .input {
     @apply block w-full rounded-md border border-sentinel-border bg-sentinel-bg px-3 py-2 text-sm text-sentinel-fg outline-none transition-colors placeholder:text-sentinel-faint focus:border-sentinel-accent focus:ring-2 focus:ring-sentinel-accent/20 disabled:opacity-50;
   }
-  .input-band {
-    @apply block w-full rounded-md border border-sentinel-onBand/20 bg-sentinel-onBand/15 py-2 pl-9 pr-3 text-sm text-sentinel-onBand outline-none transition-colors placeholder:text-sentinel-onBand/70 focus:border-sentinel-onBand focus:bg-sentinel-panel focus:text-sentinel-fg focus:placeholder:text-sentinel-faint;
-  }
-
+  
   .badge {
     @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-medium tracking-wide;
   }

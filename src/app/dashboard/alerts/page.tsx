@@ -26,7 +26,7 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
         </span>
       </div>
 
-      <section className="surface shadow-raised" aria-labelledby="needs-attention">
+      <section className="surface" aria-labelledby="needs-attention">
         <header className="card-head">
           <h2 id="needs-attention" className="card-title">
             Needs attention

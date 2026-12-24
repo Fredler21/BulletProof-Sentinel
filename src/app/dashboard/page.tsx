@@ -93,7 +93,7 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
       </div>
 
       {/* The first card floats over the bottom of the band. */}
-      <section className="surface shadow-raised" aria-labelledby="open-alerts">
+      <section className="surface" aria-labelledby="open-alerts">
         <header className="card-head">
           <h2 id="open-alerts" className="card-title">
             Open alerts

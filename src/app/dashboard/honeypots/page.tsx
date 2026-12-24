@@ -35,7 +35,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
         </Link>
       </div>
 
-      <section className="surface shadow-raised" aria-labelledby="built-in">
+      <section className="surface" aria-labelledby="built-in">
         <header className="card-head">
           <div>
             <h2 id="built-in" className="card-title">

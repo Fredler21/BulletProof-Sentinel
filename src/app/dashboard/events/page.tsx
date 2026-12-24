@@ -37,7 +37,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
         </p>
       </div>
 
-      <section className="surface shadow-raised">
+      <section className="surface">
         <header className="card-head">
           <h2 className="card-title">Latest events</h2>
           <span className="badge badge-muted">{events.length}</span>

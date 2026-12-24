@@ -15,7 +15,7 @@ export default async function AuthLayout({
   const theme = await getTheme();
   return (
     <div className="flex min-h-screen flex-col bg-sentinel-bg">
-      <div className="band">
+      <div className="band hero-glow">
         <header className="mx-auto flex w-full max-w-console items-center justify-between px-4 py-4 md:px-6">
           <Link href="/" className="inline-flex items-center gap-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-md bg-sentinel-onBand/15 ring-1 ring-sentinel-onBand/30">
