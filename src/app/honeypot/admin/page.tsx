@@ -5,8 +5,17 @@ import { pickTaunt } from "@/lib/server/honeypotTaunts";
 import { isSentinelOperator } from "@/lib/server/operator";
 import { ipFromHeaders } from "@/lib/server/request";
 import { isStealthMode } from "@/lib/server/honeypotMode";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+// Decoys must never carry the product name: the root layout title would
+// otherwise leak it into this page.
+export const metadata: Metadata = {
+  title: "Admin Login",
+  description: "",
+  robots: { index: false, follow: false },
+};
 
 function BlockedScreen(): React.ReactElement {
   return (
