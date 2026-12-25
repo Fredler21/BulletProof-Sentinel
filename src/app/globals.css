@@ -123,17 +123,21 @@ body {
   display: none;
 }
 
-/* ---------- Navy surfaces and page headers ----------
-   `.band` is the navy used by the sidebar and the hero surfaces. `.page-head`
+/* ---------- Band surfaces and page headers ----------
+   `.band` is the deep obsidian used by the sidebar and the hero surfaces. `.page-head`
    is the title block at the top of every console page: plain, on the canvas. */
 .band {
   background-color: rgb(var(--s-band));
   color: rgb(var(--s-on-band));
+  border-bottom: 1px solid rgb(var(--s-accent) / 0.35);
 }
 .hero-glow {
   background-image:
-    radial-gradient(60rem 28rem at 15% -10%, rgb(var(--s-accent) / 0.35), transparent 60%),
-    radial-gradient(40rem 24rem at 95% 10%, rgb(14 165 233 / 0.18), transparent 55%);
+    radial-gradient(60rem 28rem at 15% -10%, rgb(var(--s-accent) / 0.18), transparent 60%),
+    linear-gradient(to right, transparent, rgb(var(--s-accent) / 0.6), transparent);
+  background-size: 100% 100%, 100% 1px;
+  background-position: 0 0, 0 100%;
+  background-repeat: no-repeat;
 }
 .page-head {
   padding-bottom: 0.25rem;
@@ -152,13 +156,22 @@ body {
   }
 
   .surface {
-    @apply rounded-xl border border-sentinel-border bg-sentinel-panel shadow-card;
+    @apply rounded-xl border border-sentinel-border bg-sentinel-panel;
+  }
+  .dark .surface {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
   .surface-hover {
-    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
   }
   .surface-hover:hover {
-    @apply border-sentinel-borderStrong shadow-card-hover;
+    @apply border-sentinel-borderStrong;
+  }
+  .glass {
+    @apply rounded-xl border border-white/10 bg-black/55 text-sentinel-onBand backdrop-blur-md;
+  }
+  .kbd {
+    @apply rounded border border-sentinel-border bg-sentinel-bg px-1.5 font-mono text-[10px] text-sentinel-faint;
   }
   .card-head {
     @apply flex flex-wrap items-center justify-between gap-3 border-b border-sentinel-border px-4 py-3 md:px-5;
@@ -197,7 +210,7 @@ body {
   }
   
   .badge {
-    @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-medium tracking-wide;
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium tracking-wide;
   }
   .badge-critical {
     @apply border-sev-critical/30 bg-sev-critical/10 text-sev-critical;
@@ -270,19 +283,19 @@ body {
 }
 
 /* ---------- Live console (always Night shift) ----------
-   A quiet canvas with one soft indigo glow; everything else is the normal
+   A quiet canvas with one soft gold glow; everything else is the normal
    card system. Motion is reserved for data arriving. */
 .live-canvas {
   background:
-    radial-gradient(60rem 28rem at 12% -8%, rgb(var(--s-accent) / 0.12), transparent 60%),
-    radial-gradient(40rem 20rem at 100% 100%, rgb(var(--s-accent) / 0.05), transparent 55%),
+    radial-gradient(60rem 28rem at 12% -8%, rgb(var(--s-accent) / 0.08), transparent 60%),
+    radial-gradient(40rem 20rem at 100% 100%, rgb(var(--s-accent) / 0.04), transparent 55%),
     rgb(var(--s-bg));
 }
 .live-card {
   border-radius: 12px;
   border: 1px solid rgb(var(--s-border));
   background-color: rgb(var(--s-panel) / 0.92);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 @keyframes live-rise {
   from { opacity: 0; transform: translateY(8px); }

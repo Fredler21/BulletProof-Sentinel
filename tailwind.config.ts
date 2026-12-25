@@ -63,17 +63,17 @@ const config: Config = {
         console: "1440px",
       },
       borderRadius: {
-        DEFAULT: "6px",
-        sm: "4px",
-        md: "8px",
-        lg: "10px",
+        DEFAULT: "10px",
+        sm: "6px",
+        md: "10px",
+        lg: "12px",
         xl: "12px",
         "2xl": "16px",
       },
       boxShadow: {
-        // Cards float: a soft two-layer shadow plus a 1px border.
-        card: "0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.08)",
-        "card-hover": "0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.08)",
+        // Cards are flat: a 1px border carries the edge. Only sheets and menus lift.
+        card: "none",
+        "card-hover": "none",
         raised: "0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08)",
       },
       keyframes: {
