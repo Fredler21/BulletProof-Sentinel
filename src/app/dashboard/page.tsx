@@ -117,7 +117,8 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
               legend={"Last 24 hours · " + mapSources.length + " sources"}
               fallback={countries}
             />
-            {countries}
+            {/* Phones under 480px get the list as the map's fallback instead. */}
+            <div className="hidden min-[480px]:block">{countries}</div>
           </div>
         </section>
 

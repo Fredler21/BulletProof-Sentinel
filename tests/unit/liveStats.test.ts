@@ -139,6 +139,7 @@ describe("buildLiveStats", () => {
     expect(stats.highOrCritical1h).toBe(1);
     expect(stats.openAlerts).toBe(1);
     expect(stats.decoysArmed).toBe(1);
+    expect(stats.honeypotHits).toBe(4);
     expect(stats.topDecoys[0]).toMatchObject({ name: "Fake Admin Portal", hits: 4 });
     expect(stats.perMinute.reduce((a, c) => a + c, 0)).toBe(2);
     expect(stats.threat.level).toBe("elevated");

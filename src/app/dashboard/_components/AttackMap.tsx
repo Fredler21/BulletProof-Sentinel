@@ -41,6 +41,32 @@ function homeData(): GeoJSON.FeatureCollection<GeoJSON.Point> {
   };
 }
 
+/**
+ * Frames every source plus the home node. Returns false when there is
+ * nothing to frame yet. The left padding keeps the overlay card off the data.
+ */
+function fitToSources(map: MapLibreMap, sources: MapSource[], padLeft: number): boolean {
+  if (sources.length === 0) return false;
+  let west = HOME.lon;
+  let east = HOME.lon;
+  let south = HOME.lat;
+  let north = HOME.lat;
+  for (const s of sources) {
+    west = Math.min(west, s.lon);
+    east = Math.max(east, s.lon);
+    south = Math.min(south, s.lat);
+    north = Math.max(north, s.lat);
+  }
+  map.fitBounds(
+    [
+      [west, south],
+      [east, north],
+    ],
+    { padding: { top: 24, bottom: 24, left: padLeft, right: 24 }, maxZoom: 3, duration: 0 },
+  );
+  return true;
+}
+
 /** City, org and IP come from a third party lookup: text nodes only, never HTML. */
 function popupNode(source: MapSource): HTMLElement {
   const root = document.createElement("div");
@@ -71,12 +97,26 @@ export function AttackMap({
   const mapRef = useRef<MapLibreMap | null>(null);
   const sourcesRef = useRef<MapSource[]>(sources);
   const shiftRef = useRef<Shift>("night");
+  // fitted: the camera has been framed on the data. userMoved: the user dragged or zoomed.
+  const viewRef = useRef({ fitted: false, userMoved: false });
+  const padLeft = overlay ? 260 : 24;
+  const padLeftRef = useRef(padLeft);
   const [narrow, setNarrow] = useState(false);
 
+  useEffect(() => {
+    padLeftRef.current = padLeft;
+  }, [padLeft]);
+
   // Keep the latest sources for the style reload, and push them to the map.
+  // The first located sources frame the camera; later updates never move it.
   useEffect(() => {
     sourcesRef.current = sources;
-    mapRef.current?.getSource<GeoJSONSource>("attacks")?.setData(attackData(sources, shiftRef.current));
+    const map = mapRef.current;
+    const source = map?.getSource<GeoJSONSource>("attacks");
+    if (!map || !source) return;
+    source.setData(attackData(sources, shiftRef.current));
+    const view = viewRef.current;
+    if (!view.fitted && !view.userMoved) view.fitted = fitToSources(map, sources, padLeftRef.current);
   }, [sources]);
 
   useEffect(() => {
@@ -99,15 +139,22 @@ export function AttackMap({
       if (disposed) return;
 
       shiftRef.current = readShift(el);
+      viewRef.current = { fitted: false, userMoved: false };
+      // Starts on a world view; the first located sources reframe it.
       const m = new maplibregl.Map({
         container: el,
         style: STYLE_URL[shiftRef.current],
-        center: [10, 30],
-        zoom: 1.4,
-        attributionControl: { compact: true },
+        center: [0, 25],
+        zoom: 0.9,
+        attributionControl: false,
       });
+      // OpenFreeMap and OpenStreetMap credit stays visible, top right, clear of the controls.
+      m.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
       map = m;
       mapRef.current = m;
+      m.on("movestart", (e) => {
+        if (e.originalEvent) viewRef.current.userMoved = true;
+      });
       const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
       popup = tip;
 
@@ -181,6 +228,10 @@ export function AttackMap({
             "text-halo-width": 1,
           },
         });
+        // Frame the data on the first style, and again after a shift switch
+        // as long as the user has not moved the camera.
+        const view = viewRef.current;
+        if (!view.userMoved) view.fitted = fitToSources(m, sourcesRef.current, padLeftRef.current) || view.fitted;
       });
 
       const sourceAt = (e: MapLayerMouseEvent): MapSource | undefined => {
@@ -267,13 +318,11 @@ export function AttackMap({
     <div className="relative overflow-hidden rounded-xl border border-sentinel-border" style={{ height }}>
       <div ref={containerRef} className="h-full w-full" />
       {overlay ? <div className="glass absolute left-3 top-3 p-4">{overlay}</div> : null}
-      {/* The zoom buttons and the legend sit just above the bottom edge: MapLibre
-          shows the attribution expanded along the bottom until the first drag,
-          and on narrow frames it spans the full width. */}
-      <div className="absolute bottom-10 left-2.5 flex flex-col gap-1">
+      <div className="absolute bottom-2.5 left-2.5 flex flex-col gap-1">
         <button
           type="button"
-          onClick={() => mapRef.current?.zoomIn()}
+          // The DOM event marks the move as the user's, so the camera is not refit later.
+          onClick={(e) => mapRef.current?.zoomIn(undefined, { originalEvent: e.nativeEvent })}
           className="glass flex h-7 w-7 items-center justify-center text-[15px] leading-none"
           aria-label="Zoom in"
         >
@@ -281,14 +330,14 @@ export function AttackMap({
         </button>
         <button
           type="button"
-          onClick={() => mapRef.current?.zoomOut()}
+          onClick={(e) => mapRef.current?.zoomOut(undefined, { originalEvent: e.nativeEvent })}
           className="glass flex h-7 w-7 items-center justify-center text-[15px] leading-none"
           aria-label="Zoom out"
         >
           -
         </button>
       </div>
-      <p className="glass absolute bottom-10 right-2.5 px-2 py-1 font-mono text-[11px]">{legend}</p>
+      <p className="glass absolute bottom-2.5 right-2.5 px-2 py-1 font-mono text-[11px]">{legend}</p>
     </div>
   );
 }

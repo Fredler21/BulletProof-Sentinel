@@ -37,15 +37,6 @@ export function LiveConsole(): React.ReactElement {
     [stats],
   );
 
-  const breakdown = (
-    <BreakdownPanel
-      countries={stats?.topCountries ?? []}
-      decoys={stats?.topDecoys ?? []}
-      capped24h={stats?.capped24h ?? false}
-      eventsLast24h={stats?.eventsLast24h ?? 0}
-    />
-  );
-
   return (
     <div className="live-canvas relative rounded-2xl border border-sentinel-border p-3 sm:p-4 md:p-5">
       <div className="flex flex-col gap-4">
@@ -64,13 +55,13 @@ export function LiveConsole(): React.ReactElement {
         </div>
 
         {/* No entrance animation here on purpose: Chrome left the map card as a
-            stale blank layer when the map painted while the card was animating. */}
+            stale blank layer when the map painted while the card was animating.
+            No fallback: on phones the Countries panel below already covers it. */}
         <AttackMap
           sources={hourSources}
           height={300}
           legend={"Last hour · " + hourSources.length + " sources"}
           overlay={<MapStats stats={stats} />}
-          fallback={breakdown}
         />
 
         {/* On wide screens these numbers live in the map overlay instead. */}
@@ -90,7 +81,12 @@ export function LiveConsole(): React.ReactElement {
               <SourcesPanel sources={stream.stats?.topSources ?? []} />
             </div>
             <div className="live-enter" style={{ animationDelay: "360ms" }}>
-              {breakdown}
+              <BreakdownPanel
+                countries={stream.stats?.topCountries ?? []}
+                decoys={stream.stats?.topDecoys ?? []}
+                capped24h={stream.stats?.capped24h ?? false}
+                eventsLast24h={stream.stats?.eventsLast24h ?? 0}
+              />
             </div>
           </div>
         </div>
@@ -102,9 +98,8 @@ export function LiveConsole(): React.ReactElement {
 
 /** The key numbers floating over the map, as in the Realtime overview. */
 function MapStats({ stats }: { stats: LiveStatsPayload | null }): React.ReactElement {
-  const honeypotHits = (stats?.topDecoys ?? []).reduce((sum, d) => sum + d.hits, 0);
   const rows: [string, number][] = [
-    ["Honeypot hits", honeypotHits],
+    ["Honeypot hits", stats?.honeypotHits ?? 0],
     ["Attackers", stats?.sourcesLastHour ?? 0],
     ["Brute force", stats?.bruteForceFlags24h ?? 0],
     ["Flood alerts", stats?.floodAlerts24h ?? 0],
@@ -112,10 +107,10 @@ function MapStats({ stats }: { stats: LiveStatsPayload | null }): React.ReactEle
   return (
     <div className="w-[200px]">
       <p className="text-[11px] text-sentinel-onBand/70">Events</p>
-      <p className="mt-1 font-mono text-[24px] leading-none tabular-nums">
+      <p className="mt-1 font-mono text-[28px] leading-none tabular-nums">
         {(stats?.eventsLastHour ?? 0).toLocaleString()}
       </p>
-      <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-white/10 pt-2.5">
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-white/10 pt-3">
         {rows.map(([label, value]) => (
           <div key={label}>
             <dt className="text-[11px] text-sentinel-onBand/70">{label}</dt>

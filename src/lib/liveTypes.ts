@@ -106,6 +106,8 @@ export interface LiveStatsPayload {
   topSources24h: LiveSource[];
   mapSources: MapSource[];
   bruteForceFlags24h: number;
+  /** Sum of hits over every decoy, not only the top five. */
+  honeypotHits: number;
   floodAlerts24h: number;
   storm: StormStatus;
   serverTime: number;

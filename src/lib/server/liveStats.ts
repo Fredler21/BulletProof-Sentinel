@@ -285,6 +285,7 @@ export function buildLiveStats(input: BuildLiveStatsInput): LiveStatsPayload {
     topSources24h: topSources(day, geo, flags, 8),
     mapSources: mapSources(day, geo, flags),
     bruteForceFlags24h: input.bruteForceFlags24h,
+    honeypotHits: traps.reduce((sum, t) => sum + (t.hits ?? 0), 0),
     floodAlerts24h: day.filter((e) => e.type === "flood.detected").length,
     storm: {
       active: stormCondition({
