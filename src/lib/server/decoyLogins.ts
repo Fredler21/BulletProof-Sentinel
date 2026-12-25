@@ -124,8 +124,14 @@ export async function decoyCredentialPost(req: NextRequest, d: DecoyLogin): Prom
       }`,
       ip,
       userAgent,
-      route: d.trapPath,
-      metadata: { username, passwordLength: password.length, publicPath: d.publicPath, ...extra },
+      route: d.publicPath,
+      metadata: {
+        username,
+        passwordLength: password.length,
+        publicPath: d.publicPath,
+        trapPath: d.trapPath,
+        ...extra,
+      },
     });
   }
 

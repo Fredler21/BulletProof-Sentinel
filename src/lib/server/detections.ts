@@ -375,6 +375,7 @@ export async function applyDetections(
       type: "detection.flagged",
       severity: "medium",
       message: FLAG_LABEL[flag] + " flag raised for " + ip,
+      ip,
       metadata: { flag, ip, count: flagCount(activity.flags, flag) },
     });
   }
