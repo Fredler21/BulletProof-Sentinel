@@ -414,6 +414,24 @@ async function main() {
       check("integrations page renders for an administrator", page.status === 200 && (await page.text()).includes("Alert webhook"), String(page.status));
       const off = await put({ webhookUrl: "https://example.com/hooks/sentinel", webhookEnabled: false, minSeverity: "high" }, A);
       check("integrations can be switched off again", off.status === 200 && (await json(off)).settings?.webhookEnabled === false, String(off.status));
+
+      const putDet = (body, headers) => fetch(base + "/api/detections", { method: "PUT", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const setBob = (role) => fetch(base + "/api/roles/u2", { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ role }) });
+      await setBob("viewer");
+      const detViewer = await get("/api/detections", { headers: B });
+      await setBob("it-admin");
+      check("detections settings are closed to a viewer", detViewer.status === 403, String(detViewer.status));
+      const detAdmin = await get("/api/detections", { headers: A });
+      const detBody = await json(detAdmin);
+      check("detections settings read for an administrator", detAdmin.status === 200 && detBody.settings?.bruteForceThreshold === 5, `${detAdmin.status} ${JSON.stringify(detBody).slice(0, 80)}`);
+      const detLow = await putDet({ bruteForceThreshold: 2 }, A);
+      check("detections reject a brute force threshold below 3", detLow.status === 400, String(detLow.status));
+      const detSave = await putDet({ bruteForceThreshold: 6, bruteForceWindowMin: 10, alertDedupeHours: 6, autoBlockEnabled: null, autoBlockThreshold: 8 }, A);
+      const detAfter = await json(await get("/api/detections", { headers: A }));
+      check("detections save and read back the new threshold", detSave.status === 200 && detAfter.settings?.bruteForceThreshold === 6, `${detSave.status} ${detAfter.settings?.bruteForceThreshold}`);
+      const reset = await putDet({ bruteForceThreshold: 5, bruteForceWindowMin: 10, alertDedupeHours: 6, autoBlockEnabled: null, autoBlockThreshold: 8 }, A);
+      const detReset = await json(await get("/api/detections", { headers: A }));
+      check("detections return to the defaults", reset.status === 200 && detReset.settings?.bruteForceThreshold === 5, `${reset.status} ${detReset.settings?.bruteForceThreshold}`);
     }
 
     console.log("\nQuick check");

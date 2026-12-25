@@ -1,5 +1,6 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { cached, invalidate } from "@/lib/server/cache";
+import { LIMITS } from "@/lib/detectionLimits";
 import type { DetectionSettings } from "@/lib/types";
 
 /**
@@ -30,12 +31,7 @@ export const DEFAULT_DETECTION_SETTINGS: DetectionSettings = {
   updatedBy: null,
 };
 
-export const LIMITS = {
-  bruteForceThreshold: { min: 3, max: 50 },
-  bruteForceWindowMin: { min: 5, max: 60 },
-  alertDedupeHours: { min: 1, max: 24 },
-  autoBlockThreshold: { min: 3, max: 50 },
-} as const;
+export { LIMITS };
 
 type NumericField = keyof typeof LIMITS;
 
