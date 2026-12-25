@@ -1,5 +1,6 @@
 import type { MapSource } from "@/lib/liveTypes";
-import type { AttackerFlag, ThreatSeverity } from "@/lib/types";
+import { FLAG_LABEL } from "@/lib/flags";
+import type { ThreatSeverity } from "@/lib/types";
 
 /**
  * Colours, sizes and popup text for the attack map. Pure: no DOM and no
@@ -26,16 +27,6 @@ export function bubbleRadius(count: number): number {
 }
 
 export const HOME = { lat: 38, lon: -97, label: "Sentinel" };
-
-// Task 9 moves these labels to src/lib/flags.ts and this becomes an import.
-const FLAG_LABEL: Record<AttackerFlag, string> = {
-  bruteForce: "BRUTE FORCE",
-  flood: "FLOOD",
-  scanner: "SCANNER",
-  tor: "TOR EXIT",
-  repeat: "REPEAT OFFENDER",
-  cloud: "CLOUD",
-};
 
 /**
  * The hover popup, one string per line. City, org and IP come from a third
