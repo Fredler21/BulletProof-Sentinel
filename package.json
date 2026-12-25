@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node tests/e2e/run.mjs",
-    "map:styles": "node scripts/build-map-styles.mjs"
+    "map:styles": "node scripts/build-map-styles.mjs",
+    "shoot": "node scripts/shoot.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -29,6 +30,7 @@
     "eslint": "^9.15.0",
     "eslint-config-next": "^15.5.31",
     "postcss": "^8.4.49",
+    "puppeteer": "^26.3.0",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
     "vitest": "^5.1.2"
