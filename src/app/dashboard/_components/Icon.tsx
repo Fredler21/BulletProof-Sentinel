@@ -36,7 +36,8 @@ export type IconName =
   | "copy"
   | "trash"
   | "key"
-  | "link";
+  | "link"
+  | "bell";
 
 const PATHS: Record<IconName, string[]> = {
   overview: [
@@ -96,6 +97,7 @@ const PATHS: Record<IconName, string[]> = {
   ],
   live: ["M22 12h-4l-3 9L9 3l-3 9H2"],
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
+  bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
   shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m9 12 2 2 4-4"],
   check: ["M20 6 9 17l-5-5"],
   info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"],

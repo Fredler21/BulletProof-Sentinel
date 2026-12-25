@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
 import { getSessionUser } from "@/lib/server/session";
 import { listBlockedIps } from "@/lib/server/blocklist";
 import { listRecentAlerts } from "@/lib/server/events";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { listTraps } from "@/lib/server/honeypots";
 import { cached } from "@/lib/server/cache";
+import { eventsSince } from "@/lib/server/liveSnapshot";
 import {
   buildLiveStats,
   DAY_MS,
@@ -14,20 +14,9 @@ import {
   HOUR_READ_LIMIT,
 } from "@/lib/server/liveStats";
 import type { LiveStatsPayload } from "@/lib/liveTypes";
-import type { SecurityEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-async function eventsSince(since: number, limit: number): Promise<SecurityEvent[]> {
-  const snap = await adminDb
-    .collection("security_events")
-    .where("createdAt", ">=", since)
-    .orderBy("createdAt", "desc")
-    .limit(limit)
-    .get();
-  return snap.docs.map((d) => d.data() as SecurityEvent);
-}
 
 /**
  * Numbers for the live console. Every figure is counted from real documents
