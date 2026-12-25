@@ -94,9 +94,11 @@ export function middleware(req: NextRequest, event: NextFetchEvent): NextRespons
   // Flood counting comes before every other branch, so decoys count too. A
   // request without a usable client address (no forwarded header, or only a
   // loopback one) is never counted. The report is sent after the response.
+  // The counted path is capped at the flood route's 200 character limit, so
+  // a flood on a long path still reports.
   const ip = ipFromHeaders(req.headers, envTrust());
   if (ip && !isLoopback(ip) && !isFloodExempt(pathname)) {
-    const report = floodWindow.hit(ip, pathname, Date.now());
+    const report = floodWindow.hit(ip, pathname.slice(0, 200), Date.now());
     const secret = process.env.INTERNAL_SECRET || process.env.CRON_SECRET;
     if (report && secret) {
       event.waitUntil(
