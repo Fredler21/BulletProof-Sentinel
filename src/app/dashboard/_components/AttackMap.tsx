@@ -67,6 +67,11 @@ function fitToSources(map: MapLibreMap, sources: MapSource[], padLeft: number): 
   return true;
 }
 
+/** Room for the overlay card, only while it is on screen (it hides under lg). */
+function overlayPad(overlay: HTMLElement | null): number {
+  return overlay?.offsetParent ? 260 : 24;
+}
+
 /** City, org and IP come from a third party lookup: text nodes only, never HTML. */
 function popupNode(source: MapSource): HTMLElement {
   const root = document.createElement("div");
@@ -99,13 +104,8 @@ export function AttackMap({
   const shiftRef = useRef<Shift>("night");
   // fitted: the camera has been framed on the data. userMoved: the user dragged or zoomed.
   const viewRef = useRef({ fitted: false, userMoved: false });
-  const padLeft = overlay ? 260 : 24;
-  const padLeftRef = useRef(padLeft);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
-
-  useEffect(() => {
-    padLeftRef.current = padLeft;
-  }, [padLeft]);
 
   // Keep the latest sources for the style reload, and push them to the map.
   // The first located sources frame the camera; later updates never move it.
@@ -116,7 +116,7 @@ export function AttackMap({
     if (!map || !source) return;
     source.setData(attackData(sources, shiftRef.current));
     const view = viewRef.current;
-    if (!view.fitted && !view.userMoved) view.fitted = fitToSources(map, sources, padLeftRef.current);
+    if (!view.fitted && !view.userMoved) view.fitted = fitToSources(map, sources, overlayPad(overlayRef.current));
   }, [sources]);
 
   useEffect(() => {
@@ -131,7 +131,15 @@ export function AttackMap({
     let map: MapLibreMap | null = null;
     let popup: Popup | null = null;
     let classObserver: MutationObserver | null = null;
+    let started = false;
+    let visible = false;
     let frame = 0;
+    // Starts the pulse loop once the map exists; null under reduced motion.
+    let resumePulse: (() => void) | null = null;
+    const pausePulse = (): void => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
     const animate = !prefersReducedMotion();
 
     async function start(el: HTMLDivElement): Promise<void> {
@@ -161,7 +169,8 @@ export function AttackMap({
       // Runs for the first style and again after every shift switch.
       m.on("style.load", () => {
         const shift = shiftRef.current;
-        m.addSource("attacks", { type: "geojson", data: attackData(sourcesRef.current, shift) });
+        // promoteId gives every feature an id, so the pulse can use feature state.
+        m.addSource("attacks", { type: "geojson", data: attackData(sourcesRef.current, shift), promoteId: "index" });
         m.addSource("home", { type: "geojson", data: homeData() });
         m.addLayer({
           id: "attack-halo",
@@ -190,13 +199,18 @@ export function AttackMap({
             id: "attack-pulse",
             type: "circle",
             source: "attacks",
+            // The radius is set once: the loop only changes the feature state `k`,
+            // which updates paint on the main thread with no tile reload.
+            // The opacities are plain numbers, so changing them is cheap too.
             paint: {
-              "circle-radius": ["get", "radius"],
+              "circle-radius": ["*", ["get", "radius"], ["coalesce", ["feature-state", "k"], 1]],
               "circle-color": ["get", "colour"],
               "circle-opacity": 0,
+              "circle-opacity-transition": { duration: 0, delay: 0 },
               "circle-stroke-width": 1.5,
               "circle-stroke-color": ["get", "colour"],
               "circle-stroke-opacity": 0,
+              "circle-stroke-opacity-transition": { duration: 0, delay: 0 },
             },
           });
         }
@@ -231,7 +245,9 @@ export function AttackMap({
         // Frame the data on the first style, and again after a shift switch
         // as long as the user has not moved the camera.
         const view = viewRef.current;
-        if (!view.userMoved) view.fitted = fitToSources(m, sourcesRef.current, padLeftRef.current) || view.fitted;
+        if (!view.userMoved) {
+          view.fitted = fitToSources(m, sourcesRef.current, overlayPad(overlayRef.current)) || view.fitted;
+        }
       });
 
       const sourceAt = (e: MapLayerMouseEvent): MapSource | undefined => {
@@ -283,21 +299,33 @@ export function AttackMap({
       if (animate) {
         const pulse = (now: number): void => {
           frame = requestAnimationFrame(pulse);
-          if (sourcesRef.current.length === 0 || !m.getLayer("attack-pulse")) return;
+          const count = sourcesRef.current.length;
+          if (count === 0 || !m.getLayer("attack-pulse")) return;
           const t = (now % PULSE_MS) / PULSE_MS;
-          m.setPaintProperty("attack-pulse", "circle-radius", ["*", ["get", "radius"], 1 + 1.4 * t]);
+          const k = 1 + 1.4 * t;
+          for (let id = 0; id < count; id++) m.setFeatureState({ source: "attacks", id }, { k });
           m.setPaintProperty("attack-pulse", "circle-opacity", 0.12 * (1 - t));
           m.setPaintProperty("attack-pulse", "circle-stroke-opacity", 0.7 * (1 - t));
         };
-        frame = requestAnimationFrame(pulse);
+        resumePulse = () => {
+          if (frame === 0) frame = requestAnimationFrame(pulse);
+        };
+        if (visible) resumePulse();
       }
     }
 
-    // Lazy: nothing loads until the card scrolls into view.
+    // Lazy: nothing loads until the card scrolls into view. The observer stays
+    // on afterwards so the pulse pauses while the card is off screen.
     const viewObserver = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      viewObserver.disconnect();
-      void start(container);
+      visible = entries[entries.length - 1].isIntersecting;
+      if (!visible) {
+        pausePulse();
+      } else if (!started) {
+        started = true;
+        void start(container);
+      } else {
+        resumePulse?.();
+      }
     });
     viewObserver.observe(container);
 
@@ -305,7 +333,7 @@ export function AttackMap({
       disposed = true;
       viewObserver.disconnect();
       classObserver?.disconnect();
-      cancelAnimationFrame(frame);
+      pausePulse();
       popup?.remove();
       map?.remove();
       mapRef.current = null;
@@ -317,7 +345,13 @@ export function AttackMap({
   return (
     <div className="relative overflow-hidden rounded-xl border border-sentinel-border" style={{ height }}>
       <div ref={containerRef} className="h-full w-full" />
-      {overlay ? <div className="glass absolute left-3 top-3 p-4">{overlay}</div> : null}
+      {/* Wide screens only: below lg the expanded attribution would run into it,
+          and the Live console shows its stat tiles under the map instead. */}
+      {overlay ? (
+        <div ref={overlayRef} className="glass absolute left-3 top-3 hidden p-4 lg:block">
+          {overlay}
+        </div>
+      ) : null}
       <div className="absolute bottom-2.5 left-2.5 flex flex-col gap-1">
         <button
           type="button"
