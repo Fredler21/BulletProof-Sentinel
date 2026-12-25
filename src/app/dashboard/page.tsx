@@ -5,6 +5,7 @@ import { getLiveSnapshot } from "@/lib/server/liveSnapshot";
 import { requireSessionUser } from "@/lib/server/session";
 import type { LiveStatsPayload } from "@/lib/liveTypes";
 import type { AlertItem, HoneypotTrap, SecurityEvent } from "@/lib/types";
+import { AttackMap } from "@/app/dashboard/_components/AttackMap";
 import { Icon } from "@/app/dashboard/_components/Icon";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
@@ -35,6 +36,8 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
   const criticalOpen = openAlerts.filter((a) => a.severity === "critical").length;
   const honeypotHits = traps.reduce((sum, t) => sum + (t.hits ?? 0), 0);
   const now = Date.now();
+  const mapSources = snap?.mapSources ?? [];
+  const countries = <CountryRows countries={snap?.topCountries.slice(0, 5) ?? []} />;
 
   return (
     <div className="space-y-6">
@@ -108,8 +111,13 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
             </h2>
           </header>
           <div className="card-body">
-            <div id="overview-map" className="h-[220px] w-full" />
-            <CountryRows countries={snap?.topCountries.slice(0, 5) ?? []} />
+            <AttackMap
+              sources={mapSources}
+              height={220}
+              legend={"Last 24 hours · " + mapSources.length + " sources"}
+              fallback={countries}
+            />
+            {countries}
           </div>
         </section>
 
