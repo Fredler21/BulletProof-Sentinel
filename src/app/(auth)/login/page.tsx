@@ -9,7 +9,9 @@ import { GoogleSignInButton } from "@/app/(auth)/_components/GoogleSignInButton"
 import { AuthField } from "@/app/(auth)/_components/AuthField";
 import {
   firebaseErrorMessage,
+  isPasswordFailure,
   nextFromLocation,
+  reportSignInFailure,
   sessionErrorMessage,
   startSession,
 } from "@/lib/authClient";
@@ -38,6 +40,7 @@ export default function LoginPage(): React.ReactElement {
       router.replace(next);
       router.refresh();
     } catch (err) {
+      if (isPasswordFailure(err)) void reportSignInFailure();
       setError(firebaseErrorMessage(err, "Sign-in failed."));
     } finally {
       setLoading(false);

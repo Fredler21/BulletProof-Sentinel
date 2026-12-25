@@ -122,4 +122,24 @@ describe("applyDetections", () => {
     expect(brute).toBeDefined();
     expect(seen).toEqual([brute?.id]);
   });
+
+  it("escalates the brute force alert to critical when a sign in succeeds within the hour", async () => {
+    for (let i = 0; i < 5; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    await applyDetections({ ...cred(NOW + 30 * MIN), type: "auth.login.success", severity: "low", route: "/api/auth/session" }, NOW + 30 * MIN);
+    const alert = (await listRecentAlerts(50)).find((a) => a.source === "detection");
+    expect(alert).toMatchObject({ severity: "critical", title: "Brute force followed by a successful sign in from 203.0.113.77" });
+  });
+
+  it("does not escalate after the hour has passed", async () => {
+    for (let i = 0; i < 5; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    await applyDetections({ ...cred(NOW + 61 * MIN), type: "auth.login.success", severity: "low" }, NOW + 61 * MIN);
+    expect((await listRecentAlerts(50)).find((a) => a.source === "detection")?.severity).toBe("high");
+  });
+
+  it("counts real sign in failures toward the same window as decoy posts", async () => {
+    for (let i = 0; i < 3; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    await applyDetections({ ...cred(NOW + 3), type: "auth.login.failure", severity: "medium", route: "/login" }, NOW + 3);
+    const fifth = await applyDetections({ ...cred(NOW + 4), type: "auth.login.failure", severity: "medium", route: "/login" }, NOW + 4);
+    expect(fifth.raised).toEqual(["bruteForce"]);
+  });
 });

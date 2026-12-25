@@ -194,6 +194,27 @@ async function applyBruteForce(
   raised.push("bruteForce");
 }
 
+/**
+ * Rule 3b: a real sign in within an hour of the brute force flag turns its
+ * alert critical and sends a second webhook (after the save, like the first).
+ */
+async function applySuccessEscalation(
+  activity: IpActivityDoc,
+  event: SecurityEvent,
+  now: number,
+  toNotify: AlertItem[],
+): Promise<void> {
+  if (event.type !== "auth.login.success") return;
+  const flag = activity.flags.bruteForce;
+  const alertId = activity.bruteForceAlertId;
+  if (!flag || !alertId || now - flag.since >= 60 * 60_000) return;
+  const alert = await patchAlert(alertId, {
+    severity: "critical",
+    title: "Brute force followed by a successful sign in from " + activity.ip,
+  });
+  if (alert) toNotify.push(alert);
+}
+
 /** The number carried in a detection.flagged event's metadata. */
 function flagCount(flags: IpFlags, flag: AttackerFlag): number {
   switch (flag) {
@@ -228,6 +249,7 @@ export async function applyDetections(
   applyRepeat(activity, event, now, raised);
   applyScanner(activity, event, now, raised);
   await applyBruteForce(activity, event, settings, now, raised, toNotify);
+  await applySuccessEscalation(activity, event, now, toNotify);
 
   // Rule 4: a live brute force alert stands in for further login attempts
   // from that IP; a live flood alert stands in for any of its events.

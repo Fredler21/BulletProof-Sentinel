@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath, sessionErrorMessage } from "@/lib/authClient";
+import { isPasswordFailure, safeNextPath, sessionErrorMessage } from "@/lib/authClient";
 
 describe("safeNextPath", () => {
   it("only allows dashboard paths", () => {
@@ -17,5 +17,16 @@ describe("sessionErrorMessage", () => {
     expect(sessionErrorMessage("signup_closed")).toMatch(/closed/i);
     expect(sessionErrorMessage("email_not_allowed")).toMatch(/access list/i);
     expect(sessionErrorMessage("something_else")).toMatch(/session/i);
+  });
+});
+
+describe("isPasswordFailure", () => {
+  it("is true for password rejections", () => {
+    expect(isPasswordFailure({ code: "auth/wrong-password" })).toBe(true);
+  });
+  it("is false for anything else", () => {
+    expect(isPasswordFailure({ code: "auth/network-request-failed" })).toBe(false);
+    expect(isPasswordFailure("auth/wrong-password")).toBe(false);
+    expect(isPasswordFailure(null)).toBe(false);
   });
 });
