@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { sanitizeIpId } from "@/lib/ip";
 import { activeFlags } from "@/lib/flags";
 import { getCached, invalidate, setCached } from "@/lib/server/cache";
+import { isQuotaError, markQuotaExceeded } from "@/lib/server/quotaGuard";
 import { cloudProvider } from "@/lib/server/flagRules";
 import { ACTIVITY, saveActivity, type IpActivityDoc } from "@/lib/server/ipActivity";
 import type { AttackerFlag, GeoInfo } from "@/lib/types";
@@ -44,25 +45,34 @@ export async function getFlagsForIp(ip: string): Promise<AttackerFlag[]> {
 
 /** Decide the cloud flag once per address, from geo data the caller already has. */
 export async function noteCloudFromGeo(geo: Map<string, GeoInfo>, now = Date.now()): Promise<void> {
-  const ips = [...geo.keys()];
-  let writes = 0;
-  for (let i = 0; i < ips.length && writes < MAX_CLOUD_WRITES; i += CHUNK) {
-    const chunk = ips.slice(i, i + CHUNK);
-    const snaps = await adminDb.getAll(...chunk.map((ip) => adminDb.collection(ACTIVITY).doc(sanitizeIpId(ip))));
-    for (let j = 0; j < snaps.length && writes < MAX_CLOUD_WRITES; j++) {
-      const snap = snaps[j];
-      if (!snap.exists) continue;
-      const doc = snap.data() as Partial<IpActivityDoc>;
-      if (doc.cloudCheckedAt !== null && doc.cloudCheckedAt !== undefined) continue;
-      const ip = chunk[j];
-      const info = geo.get(ip);
-      if (!info) continue;
-      const provider = cloudProvider(info.org, info.asn);
-      const next = { ...(doc as IpActivityDoc), ip, flags: { ...(doc.flags ?? {}) }, cloudCheckedAt: now };
-      if (provider) next.flags.cloud = { provider };
-      await saveActivity(next);
-      invalidate(key(ip));
-      writes++;
+  try {
+    const ips = [...geo.keys()];
+    let writes = 0;
+    for (let i = 0; i < ips.length && writes < MAX_CLOUD_WRITES; i += CHUNK) {
+      const chunk = ips.slice(i, i + CHUNK);
+      const snaps = await adminDb.getAll(...chunk.map((ip) => adminDb.collection(ACTIVITY).doc(sanitizeIpId(ip))));
+      for (let j = 0; j < snaps.length && writes < MAX_CLOUD_WRITES; j++) {
+        const snap = snaps[j];
+        if (!snap.exists) continue;
+        const doc = snap.data() as Partial<IpActivityDoc>;
+        if (doc.cloudCheckedAt !== null && doc.cloudCheckedAt !== undefined) continue;
+        const ip = chunk[j];
+        const info = geo.get(ip);
+        if (!info) continue;
+        const provider = cloudProvider(info.org, info.asn);
+        const next = { ...(doc as IpActivityDoc), ip, flags: { ...(doc.flags ?? {}) }, cloudCheckedAt: now };
+        if (provider) next.flags.cloud = { provider };
+        await saveActivity(next);
+        invalidate(key(ip));
+        writes++;
+      }
+    }
+  } catch (err) {
+    if (isQuotaError(err)) {
+      markQuotaExceeded();
+    } else {
+      // eslint-disable-next-line no-console
+      console.warn("[flags] cloud note skipped", err);
     }
   }
 }
