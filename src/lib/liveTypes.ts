@@ -1,4 +1,4 @@
-import type { SecurityEvent, ThreatSeverity } from "@/lib/types";
+import type { AttackerFlag, SecurityEvent, ThreatSeverity } from "@/lib/types";
 
 /** One row of the live stream, as served by /api/live/feed. */
 export interface LiveFeedItem {
@@ -41,6 +41,29 @@ export interface LiveSource {
   worst: ThreatSeverity;
   countryCode: string | null;
   lastSeen: number;
+  org: string | null;
+  flags: AttackerFlag[];
+}
+
+export interface MapSource {
+  ip: string;
+  count: number;
+  worst: ThreatSeverity;
+  lastSeen: number;
+  lat: number;
+  lon: number;
+  city: string | null;
+  country: string | null;
+  countryCode: string | null;
+  org: string | null;
+  flags: AttackerFlag[];
+}
+
+export interface StormStatus {
+  active: boolean;
+  perMinute: number;
+  hourAverage: number;
+  ips: { ip: string; peakPerMinute: number; path: string | null }[];
 }
 
 export interface LiveCountry {
@@ -78,5 +101,12 @@ export interface LiveStatsPayload {
   topDecoys: LiveDecoy[];
   lastEventAt: number | null;
   threat: LiveThreat;
+  /** Twenty four hourly buckets, index 23 is the current hour. */
+  perHour24: number[];
+  topSources24h: LiveSource[];
+  mapSources: MapSource[];
+  bruteForceFlags24h: number;
+  floodAlerts24h: number;
+  storm: StormStatus;
   serverTime: number;
 }

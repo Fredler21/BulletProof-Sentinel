@@ -9,7 +9,11 @@ export type SecurityEventType =
   | "honeypot.upload"
   | "scan.suspicious"
   | "tripwire.triggered"
+  | "flood.detected"
+  | "detection.flagged"
   | "system";
+
+export type AttackerFlag = "bruteForce" | "flood" | "scanner" | "tor" | "repeat" | "cloud";
 
 export interface SecurityEvent {
   id: string;

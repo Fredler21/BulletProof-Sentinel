@@ -445,6 +445,8 @@ async function main() {
       const since = await json(await get(`/api/live/feed?since=${newest}`, { headers: A }));
       const sinceItems = since.items ?? [];
       check("live feed since cursor returns only newer events", sinceItems.length >= 1 && sinceItems.every((it) => it.createdAt > newest) && sinceItems.some((it) => it.ip === "198.51.100.91"), JSON.stringify(sinceItems.map((i) => [i.ip, i.createdAt])).slice(0, 120));
+      // The Overview shares the five second snapshot, so let any copy cached by an earlier dashboard visit expire.
+      await new Promise((r) => setTimeout(r, 5_200));
       const stats = await json(await get("/api/live/stats", { headers: A }));
       const full = await json(await get("/api/live/feed?limit=200", { headers: A }));
       const hourAgo = (stats.serverTime ?? Date.now()) - 60 * 60_000;

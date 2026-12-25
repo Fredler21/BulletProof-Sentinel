@@ -18,6 +18,8 @@ const TYPE_LABEL: Record<SecurityEventType, string> = {
   "honeypot.upload": "Webshell upload",
   "scan.suspicious": "Suspicious scan",
   "tripwire.triggered": "Tripwire",
+  "flood.detected": "Request flood",
+  "detection.flagged": "Attacker flagged",
   system: "System",
 };
 
