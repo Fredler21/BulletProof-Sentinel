@@ -1,5 +1,6 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { FLAG_LABEL } from "@/lib/flags";
+import type { FloodReport } from "@/lib/floodWindow";
 import { createAlert, patchAlert } from "@/lib/server/alertStore";
 import { invalidate } from "@/lib/server/cache";
 import { getDetectionSettings } from "@/lib/server/detectionSettings";
@@ -237,6 +238,57 @@ async function applySuccessEscalation(
   if (alert) toNotify.push(alert);
 }
 
+/** The flood alert title; once the alert exists the count is the peak. */
+function floodTitle(path: string, count: number, ip: string): string {
+  return "HTTP flood on " + path + ": " + count + " req/min from " + ip;
+}
+
+/**
+ * Rule 3c: a flood report from the edge middleware. One alert per IP per
+ * thirty minutes; a later report inside that window rewrites the alert's
+ * title with the new peak instead of raising another. The flag is raised
+ * again only when it was absent or had been quiet for a day. A new alert
+ * goes on `toNotify`, like the brute force one.
+ */
+async function applyFlood(
+  activity: IpActivityDoc,
+  event: SecurityEvent,
+  now: number,
+  raised: AttackerFlag[],
+  toNotify: AlertItem[],
+): Promise<void> {
+  if (event.type !== "flood.detected") return;
+  const count = typeof event.metadata?.count === "number" ? event.metadata.count : 0;
+  const prev = activity.flags.flood;
+  const kept = prev && now - prev.lastAt < DAY_MS ? prev : undefined;
+  if (!kept) raised.push("flood");
+  const peak = Math.max(kept?.peakPerMinute ?? 0, count);
+  activity.flags.flood = { since: kept?.since ?? now, peakPerMinute: peak, lastAt: now, path: event.route };
+
+  const alertId = activity.floodAlertId;
+  if (alertId && within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now)) {
+    await patchAlert(alertId, { title: floodTitle(event.route ?? "/", peak, activity.ip) });
+    return;
+  }
+
+  const alert = await createAlert({
+    title: event.message,
+    severity: "high",
+    source: DETECTION_SOURCE,
+    createdAt: now,
+    acknowledged: false,
+    eventId: event.id,
+    ip: activity.ip,
+    status: "open",
+    assigneeUid: null,
+    assigneeName: null,
+    notesCount: 0,
+  });
+  activity.floodAlertId = alert.id;
+  activity.floodAlertAt = now;
+  toNotify.push(alert);
+}
+
 /** The number carried in a detection.flagged event's metadata. */
 function flagCount(flags: IpFlags, flag: AttackerFlag): number {
   switch (flag) {
@@ -273,10 +325,13 @@ export async function applyDetections(
   await applyTor(activity, ip, now, raised);
   await applyBruteForce(activity, event, settings, now, raised, toNotify);
   await applySuccessEscalation(activity, event, now, toNotify);
+  await applyFlood(activity, event, now, raised, toNotify);
 
   // Rule 4: a live brute force alert stands in for further login attempts
-  // from that IP; a live flood alert stands in for any of its events.
+  // from that IP; a live flood alert stands in for any of its events. A
+  // flood report never raises the generic alert: rule 3c owns its alert.
   const suppressEventAlert =
+    event.type === "flood.detected" ||
     (isLoginAttempt(event) && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) ||
     within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now);
 
@@ -296,4 +351,22 @@ export async function applyDetections(
   }
 
   return { activity, suppressEventAlert, raised };
+}
+
+/**
+ * A flood report from the edge middleware (through /api/internal/flood).
+ * The event goes through recordSecurityEvent like any other; applyDetections
+ * turns it into the flood flag and its one alert.
+ */
+export async function recordFlood(report: FloodReport): Promise<void> {
+  const { ip, count, topPaths } = report;
+  const path = topPaths[0] ?? "/";
+  await recordSecurityEvent({
+    type: "flood.detected",
+    severity: "high",
+    message: floodTitle(path, count, ip),
+    ip,
+    route: path,
+    metadata: { count, topPaths: topPaths.join(" ") },
+  });
 }

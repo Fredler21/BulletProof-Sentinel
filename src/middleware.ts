@@ -1,9 +1,47 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
+import { FloodWindow } from "@/lib/floodWindow";
 import { isHoneypotPath } from "@/lib/honeypotPaths";
+import { envTrust, ipFromHeaders, isLoopback } from "@/lib/ip";
 
 const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME ?? "__sentinel_session";
 const AUTH_DOMAIN = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN;
 const IS_DEV = process.env.NODE_ENV !== "production";
+
+/**
+ * Never counted toward a flood: static assets, the Live console's polling
+ * routes (an operator watching the console must not flag themselves) and the
+ * flood report itself.
+ */
+const FLOOD_EXEMPT = [
+  "/_next/static",
+  "/_next/image",
+  "/favicon.ico",
+  "/robots.txt",
+  "/api/internal/flood",
+  "/api/live/feed",
+  "/api/live/stats",
+];
+
+export function isFloodExempt(pathname: string): boolean {
+  return FLOOD_EXEMPT.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
+/** FLOOD_PER_IP_PER_MIN, a positive integer; 120 when unset or invalid. */
+function floodThreshold(): number {
+  const n = Number(process.env.FLOOD_PER_IP_PER_MIN);
+  return Number.isInteger(n) && n > 0 ? n : 120;
+}
+
+/**
+ * Per instance and in memory only: Firestore is touched only when a report
+ * comes back, through the internal flood route.
+ */
+const floodWindow = new FloodWindow({
+  windowMs: 60_000,
+  threshold: floodThreshold(),
+  maxIps: 2000,
+  reportCooldownMs: 5 * 60_000,
+});
 
 function makeNonce(): string {
   const bytes = new Uint8Array(16);
@@ -50,8 +88,26 @@ export function buildCsp(nonce: string): string {
   ].join("; ");
 }
 
-export function middleware(req: NextRequest): NextResponse {
+export function middleware(req: NextRequest, event: NextFetchEvent): NextResponse {
   const { pathname } = req.nextUrl;
+
+  // Flood counting comes before every other branch, so decoys count too. A
+  // request without a usable client address (no forwarded header, or only a
+  // loopback one) is never counted. The report is sent after the response.
+  const ip = ipFromHeaders(req.headers, envTrust());
+  if (ip && !isLoopback(ip) && !isFloodExempt(pathname)) {
+    const report = floodWindow.hit(ip, pathname, Date.now());
+    const secret = process.env.INTERNAL_SECRET || process.env.CRON_SECRET;
+    if (report && secret) {
+      event.waitUntil(
+        fetch(new URL("/api/internal/flood", req.url), {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-internal-secret": secret },
+          body: JSON.stringify(report),
+        }).catch(() => undefined),
+      );
+    }
+  }
 
   // Dashboard pages need a session cookie; the server components re-verify it.
   if (pathname.startsWith("/dashboard")) {

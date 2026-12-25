@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dumpStore, resetFakeFirebase } from "@/lib/firebase/fake";
 import { clearCache } from "@/lib/server/cache";
-import { applyDetections } from "@/lib/server/detections";
+import { applyDetections, recordFlood } from "@/lib/server/detections";
 import { listRecentAlerts, listRecentEvents, recordSecurityEvent } from "@/lib/server/events";
 import { DAY_MS } from "@/lib/server/flagRules";
 import { loadActivity } from "@/lib/server/ipActivity";
@@ -141,5 +141,21 @@ describe("applyDetections", () => {
     await applyDetections({ ...cred(NOW + 3), type: "auth.login.failure", severity: "medium", route: "/login" }, NOW + 3);
     const fifth = await applyDetections({ ...cred(NOW + 4), type: "auth.login.failure", severity: "medium", route: "/login" }, NOW + 4);
     expect(fifth.raised).toEqual(["bruteForce"]);
+  });
+});
+
+describe("recordFlood", () => {
+  it("dedupes the flood alert for thirty minutes and keeps the peak", async () => {
+    await recordFlood({ ip: IP, count: 200, topPaths: ["/admin"] });
+    await recordFlood({ ip: IP, count: 340, topPaths: ["/admin"] });
+    const alerts = (await listRecentAlerts(10)).filter((a) => a.source === "detection");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].title).toBe("HTTP flood on /admin: 340 req/min from 203.0.113.77");
+    expect((await loadActivity(IP)).flags.flood?.peakPerMinute).toBe(340);
+  });
+  it("suppresses per attempt alerts from a flooding address", async () => {
+    await recordFlood({ ip: IP, count: 200, topPaths: ["/wp-login.php"] });
+    await recordSecurityEvent({ type: "honeypot.credentials", severity: "high", message: "try", ip: IP, route: "/wp-login.php" });
+    expect((await listRecentAlerts(10)).filter((a) => a.source === "honeypot.credentials")).toHaveLength(0);
   });
 });
