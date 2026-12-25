@@ -1,7 +1,9 @@
 import { listRecentEvents } from "@/lib/server/events";
+import { getFlagsForIps, noteCloudFromGeo } from "@/lib/server/flags";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { listProjectsForUser } from "@/lib/server/projects";
 import { requireSessionUser } from "@/lib/server/session";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
 import Link from "next/link";
@@ -27,6 +29,8 @@ export default async function EventsPage(): Promise<React.ReactElement> {
   const projectMap = new Map(projects.map((p) => [p.id, p]));
   const ips = events.map((e) => e.ip).filter((ip): ip is string => Boolean(ip));
   const geo = await getGeoForIps(ips);
+  const flags = await getFlagsForIps(ips);
+  void noteCloudFromGeo(geo);
   return (
     <div className="space-y-6">
       <div className="page-head">
@@ -53,6 +57,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                   <th>Type</th>
                   <th>Route</th>
                   <th>IP</th>
+                  <th>Flags</th>
                   <th>Origin</th>
                   <th>User agent</th>
                   <th>Message</th>
@@ -101,6 +106,9 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                           <span className="text-sentinel-faint">unknown</span>
                         )}
                       </td>
+                      <td>
+                        <FlagChips flags={e.ip ? flags.get(e.ip) ?? [] : []} />
+                      </td>
                       <td className="whitespace-nowrap text-xs text-sentinel-body">
                         {g ? (
                           <span>
@@ -122,7 +130,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                 })}
                 {events.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="py-6 text-center text-sm text-sentinel-muted">
+                    <td colSpan={10} className="py-6 text-center text-sm text-sentinel-muted">
                       No events yet. Trigger a honeypot or sign in to generate one.
                     </td>
                   </tr>

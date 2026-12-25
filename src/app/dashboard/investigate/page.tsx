@@ -2,6 +2,7 @@ import Link from "next/link";
 import { investigateIp, normalizeIp } from "@/lib/server/investigate";
 import { currentUserCanRespond } from "@/lib/server/roles";
 import { requireSessionUser } from "@/lib/server/session";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { Icon } from "@/app/dashboard/_components/Icon";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
@@ -105,6 +106,15 @@ export default async function InvestigatePage({
               label="Last seen"
               value={dossier.lastSeenAt ? <TimeAgo timestamp={dossier.lastSeenAt} /> : "never"}
             />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="kv-label">Flags</span>
+            {dossier.flags.length > 0 ? (
+              <FlagChips flags={dossier.flags} max={6} />
+            ) : (
+              <span className="text-sm text-sentinel-muted">No flags</span>
+            )}
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">

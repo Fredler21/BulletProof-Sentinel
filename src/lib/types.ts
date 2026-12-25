@@ -378,6 +378,7 @@ export interface IpDossier {
   blocked: BlockedIp | null;
   geo: GeoInfo | null;
   reverseDns: string[];
+  flags: AttackerFlag[];
 }
 
 /** Passive scan of a URL that is not saved anywhere. */

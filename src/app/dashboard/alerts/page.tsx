@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { listRecentAlerts } from "@/lib/server/events";
+import { getFlagsForIps } from "@/lib/server/flags";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { Icon } from "@/app/dashboard/_components/Icon";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
 import { StatusPill } from "@/app/dashboard/alerts/_components/StatusPill";
-import type { AlertItem, AlertStatus } from "@/lib/types";
+import type { AlertItem, AlertStatus, AttackerFlag } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function AlertsPage(): Promise<React.ReactElement> {
   const alerts = await listRecentAlerts(100);
+  const flags = await getFlagsForIps(alerts.map((x) => x.ip).filter((ip): ip is string => !!ip));
   const open = alerts.filter((a) => (a.status ?? "open") !== "resolved");
   const resolved = alerts.filter((a) => (a.status ?? "open") === "resolved");
   return (
@@ -35,6 +38,7 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
         </header>
         <AlertList
           alerts={open}
+          flags={flags}
           emptyTitle="All quiet"
           emptyBody="No open alerts. One appears here the moment a high or critical event is recorded."
         />
@@ -48,7 +52,7 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
             </h2>
             <span className="badge badge-muted">{resolved.length}</span>
           </header>
-          <AlertList alerts={resolved} emptyTitle="" emptyBody="" />
+          <AlertList alerts={resolved} flags={flags} emptyTitle="" emptyBody="" />
         </section>
       )}
     </div>
@@ -57,10 +61,12 @@ export default async function AlertsPage(): Promise<React.ReactElement> {
 
 function AlertList({
   alerts,
+  flags,
   emptyTitle,
   emptyBody,
 }: {
   alerts: AlertItem[];
+  flags: Map<string, AttackerFlag[]>;
   emptyTitle: string;
   emptyBody: string;
 }): React.ReactElement {
@@ -94,6 +100,7 @@ function AlertList({
                 <span className="block truncate text-[14px] font-medium text-sentinel-fg">{a.title}</span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="truncate font-mono text-[11px] text-sentinel-faint">{a.source}</span>
+                  {a.ip && <FlagChips flags={flags.get(a.ip) ?? []} />}
                   {a.assigneeUid && (
                     <span className="badge badge-muted">
                       {a.assigneeName ?? a.assigneeUid.slice(0, 8)}

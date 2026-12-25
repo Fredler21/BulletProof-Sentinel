@@ -2,6 +2,7 @@ import { promises as dns } from "node:dns";
 import { isIP } from "node:net";
 import { getBlockedIp } from "@/lib/server/blocklist";
 import { listEventsForIp, listRecentAlerts } from "@/lib/server/events";
+import { getFlagsForIp, noteCloudFromGeo } from "@/lib/server/flags";
 import { getGeoForIp } from "@/lib/server/geoip";
 import type {
   AlertItem,
@@ -104,23 +105,27 @@ export function alertsForEvents(
  * a slow geo provider or a DNS failure never blanks the rest of the page.
  */
 export async function investigateIp(ip: string): Promise<IpDossier> {
-  const [eventsR, alertsR, blockedR, geoR, rdnsR] = await Promise.allSettled([
+  const [eventsR, alertsR, blockedR, geoR, rdnsR, flagsR] = await Promise.allSettled([
     listEventsForIp(ip, 200),
     listRecentAlerts(200),
     getBlockedIp(ip),
     getGeoForIp(ip),
     reverseLookup(ip),
+    getFlagsForIp(ip),
   ]);
   const events = eventsR.status === "fulfilled" ? eventsR.value : [];
   const alerts = alertsR.status === "fulfilled" ? alertsForEvents(alertsR.value, events) : [];
   const summary = summarizeEvents(events);
+  const geo = geoR.status === "fulfilled" ? geoR.value : null;
+  if (geo) void noteCloudFromGeo(new Map([[ip, geo]]));
   return {
     ip,
     ...summary,
     events: events.slice(0, 50),
     alerts,
     blocked: blockedR.status === "fulfilled" ? blockedR.value : null,
-    geo: geoR.status === "fulfilled" ? geoR.value : null,
+    geo,
     reverseDns: rdnsR.status === "fulfilled" ? rdnsR.value : [],
+    flags: flagsR.status === "fulfilled" ? flagsR.value : [],
   };
 }

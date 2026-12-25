@@ -6,6 +6,7 @@ import { requireSessionUser } from "@/lib/server/session";
 import type { LiveStatsPayload } from "@/lib/liveTypes";
 import type { AlertItem, HoneypotTrap, SecurityEvent } from "@/lib/types";
 import { AttackMap } from "@/app/dashboard/_components/AttackMap";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { Icon } from "@/app/dashboard/_components/Icon";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
@@ -292,7 +293,9 @@ function AttackerTable({ sources }: { sources: LiveStatsPayload["topSources24h"]
               <td className="max-w-[160px] truncate text-[12px] text-sentinel-body">{s.org ?? ""}</td>
               <td className="text-[14px]">{flagFromCountryCode(s.countryCode)}</td>
               <td className="font-mono text-[12px] tabular-nums">{s.count}</td>
-              <td />
+              <td>
+                <FlagChips flags={s.flags} />
+              </td>
               <td className="whitespace-nowrap font-mono text-[11px] text-sentinel-muted">
                 <TimeAgo timestamp={s.lastSeen} />
               </td>
