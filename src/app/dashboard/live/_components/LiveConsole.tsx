@@ -12,11 +12,12 @@ import { LiveHeader } from "./LiveHeader";
 import { SourcesPanel } from "./SourcesPanel";
 import { StatTiles } from "./StatTiles";
 import { Toasts } from "./Toasts";
+import { TrafficStormBanner } from "./TrafficStormBanner";
 import { useLiveStream } from "./useLiveStream";
 
 const ALL_SEVERITIES: ThreatSeverity[] = ["critical", "high", "medium", "low"];
 
-export function LiveConsole(): React.ReactElement {
+export function LiveConsole({ canRespond }: { canRespond: boolean }): React.ReactElement {
   const stream = useLiveStream();
   const [severities, setSeverities] = useState<Set<ThreatSeverity>>(new Set(ALL_SEVERITIES));
   const [projectId, setProjectId] = useState<string>("");
@@ -40,6 +41,7 @@ export function LiveConsole(): React.ReactElement {
   return (
     <div className="live-canvas relative rounded-2xl border border-sentinel-border p-3 sm:p-4 md:p-5">
       <div className="flex flex-col gap-4">
+        {stats && <TrafficStormBanner storm={stats.storm} canRespond={canRespond} />}
         <div className="live-enter" style={{ animationDelay: "0ms" }}>
           <LiveHeader
             status={stream.status}

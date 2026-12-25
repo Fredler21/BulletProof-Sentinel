@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { currentUserCanRespond } from "@/lib/server/roles";
 import { requireSessionUser } from "@/lib/server/session";
 import { LiveConsole } from "@/app/dashboard/live/_components/LiveConsole";
 
@@ -10,10 +11,11 @@ export const metadata: Metadata = {
 
 export default async function LiveDashboardPage(): Promise<React.ReactElement> {
   await requireSessionUser();
+  const canRespond = await currentUserCanRespond();
   // The live view is a terminal: it keeps the night palette in both shifts.
   return (
     <div className="dark text-sentinel-fg">
-      <LiveConsole />
+      <LiveConsole canRespond={canRespond} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { cached } from "@/lib/server/cache";
 import { listBlockedIps } from "@/lib/server/blocklist";
 import { listRecentAlerts } from "@/lib/server/events";
-import { countBruteForceFlags } from "@/lib/server/detections";
+import { countBruteForceFlags, countEventsSince, recentFloodFlags } from "@/lib/server/detections";
 import { getFlagsForIps, noteCloudFromGeo } from "@/lib/server/flags";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { listTraps } from "@/lib/server/honeypots";
@@ -12,6 +12,7 @@ import {
   DAY_READ_LIMIT,
   HOUR_MS,
   HOUR_READ_LIMIT,
+  MINUTE_MS,
   threatLevel,
 } from "@/lib/server/liveStats";
 import type { LiveStatsPayload, LiveThreat } from "@/lib/liveTypes";
@@ -43,12 +44,15 @@ export function getThreatSnapshot(): Promise<LiveThreat> {
 export function getLiveSnapshot(): Promise<LiveStatsPayload> {
   return cached<LiveStatsPayload>("live:stats", 5_000, async () => {
     const now = Date.now();
-    const [hourEvents, dayEvents, alerts, blocked, traps] = await Promise.all([
+    const [hourEvents, dayEvents, alerts, blocked, traps, lastMinuteCount, hourCount, floodFlags] = await Promise.all([
       eventsSince(now - HOUR_MS, HOUR_READ_LIMIT),
       eventsSince(now - DAY_MS, DAY_READ_LIMIT),
       listRecentAlerts(100),
       listBlockedIps(),
       listTraps(),
+      countEventsSince(now - MINUTE_MS),
+      countEventsSince(now - HOUR_MS),
+      recentFloodFlags(now - 10 * MINUTE_MS),
     ]);
     const ips = [...new Set([...hourEvents, ...dayEvents].map((e) => e.ip).filter((ip): ip is string => !!ip))].slice(0, 200);
     const [geo, flags, bruteForceFlags24h] = await Promise.all([
@@ -67,9 +71,9 @@ export function getLiveSnapshot(): Promise<LiveStatsPayload> {
       traps,
       geo,
       flags,
-      lastMinuteCount: 0,
-      hourCount: 0,
-      floodFlags: [],
+      lastMinuteCount,
+      hourCount,
+      floodFlags,
       bruteForceFlags24h,
     });
   });

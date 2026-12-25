@@ -84,6 +84,35 @@ export async function countBruteForceFlags(sinceMs: number): Promise<number> {
   return snap.data().count;
 }
 
+/** Events recorded at or after `sinceMs`, counted by the database without reading them. */
+export async function countEventsSince(sinceMs: number): Promise<number> {
+  const snap = await adminDb.collection("security_events").where("createdAt", ">=", sinceMs).count().get();
+  return snap.data().count;
+}
+
+/** Addresses with a flood flag seen at or after `sinceMs`, newest first. */
+export async function recentFloodFlags(
+  sinceMs: number,
+  limit = 5,
+): Promise<{ ip: string; peakPerMinute: number; path: string | null; lastAt: number }[]> {
+  const snap = await adminDb
+    .collection(ACTIVITY)
+    .where("flags.flood.lastAt", ">=", sinceMs)
+    .orderBy("flags.flood.lastAt", "desc")
+    .limit(limit)
+    .get();
+  const out: { ip: string; peakPerMinute: number; path: string | null; lastAt: number }[] = [];
+  for (const doc of snap.docs) {
+    const data = doc.data() as IpActivityDoc;
+    const flood = data.flags?.flood;
+    if (!flood) continue;
+    out.push({ ip: data.ip ?? doc.id, peakPerMinute: flood.peakPerMinute, path: flood.path ?? null, lastAt: flood.lastAt });
+  }
+  // Two floods in the same millisecond tie on lastAt; the bigger one leads.
+  out.sort((a, b) => b.lastAt - a.lastAt || b.peakPerMinute - a.peakPerMinute);
+  return out;
+}
+
 function within(at: number | null, windowMs: number, now: number): boolean {
   return at !== null && now - at < windowMs;
 }
