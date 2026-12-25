@@ -10,6 +10,8 @@ interface Entry<T> {
 
 const store = new Map<string, Entry<unknown>>();
 const MAX_ENTRIES = 500;
+/** Fills in flight, so concurrent misses for one key share a single fetch. */
+const pending = new Map<string, Promise<unknown>>();
 
 function trim(): void {
   if (store.size <= MAX_ENTRIES) return;
@@ -39,9 +41,19 @@ export async function cached<T>(
 ): Promise<T> {
   const hit = getCached<T>(key);
   if (hit !== undefined) return hit;
-  const value = await fetcher();
-  setCached(key, value, ttlMs);
-  return value;
+  const inFlight = pending.get(key);
+  if (inFlight) return (await inFlight) as T;
+  const fill = (async () => {
+    const value = await fetcher();
+    setCached(key, value, ttlMs);
+    return value;
+  })();
+  pending.set(key, fill);
+  try {
+    return await fill;
+  } finally {
+    if (pending.get(key) === fill) pending.delete(key);
+  }
 }
 
 export function invalidate(key: string): void {
@@ -58,4 +70,5 @@ export function invalidatePrefix(prefix: string): void {
 /** Test helper: clear the whole cache. */
 export function clearCache(): void {
   store.clear();
+  pending.clear();
 }
