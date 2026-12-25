@@ -81,6 +81,7 @@ export function SourcesPanel({ sources }: { sources: LiveSource[] }): React.Reac
                   <div className="flex items-center gap-2">
                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SEV_BG[s.worst]}`} aria-label={`worst severity ${s.worst}`} />
                     <Link
+                      prefetch={false}
                       href={`/dashboard/investigate?ip=${encodeURIComponent(s.ip)}`}
                       className="truncate font-mono text-[12px] text-sentinel-fg hover:text-sentinel-accent"
                     >

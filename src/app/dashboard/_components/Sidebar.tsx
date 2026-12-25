@@ -24,6 +24,7 @@ export function Sidebar({
     >
       <Link
         href="/dashboard"
+        prefetch={false}
         className="flex h-14 shrink-0 items-center justify-center"
         aria-label="Sentinel overview"
       >

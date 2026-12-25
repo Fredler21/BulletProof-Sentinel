@@ -48,6 +48,7 @@ export default async function ReportsPage(): Promise<React.ReactElement> {
                 </p>
               </div>
               <Link
+                prefetch={false}
                 href={`/dashboard/reports/${r.id}`}
                 className="shrink-0 text-xs text-sentinel-accent hover:underline"
               >

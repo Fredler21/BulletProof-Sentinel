@@ -81,11 +81,15 @@ export function envTrust(): IpTrust {
  * Best-effort client IP. On Vercel the platform sets `x-real-ip` and
  * `x-vercel-forwarded-for` from the TCP connection, so those are trustworthy.
  * Elsewhere we use the last valid entry of X-Forwarded-For (appended by the
- * nearest proxy), unless forwarding is not trusted.
+ * nearest proxy), then X-Real-IP. Off Vercel both headers are only as honest
+ * as the reverse proxy in front, which must overwrite them; when forwarding
+ * is not trusted neither is read and the address is null, so no per address
+ * rule (flood, brute force, auto block, rate limits) runs.
  */
 export function ipFromHeaders(h: Headers, env: IpTrust): string | null {
   const vercel = h.get("x-vercel-forwarded-for") ?? h.get("x-real-ip");
   if (env.vercel && vercel && isIp(vercel.trim())) return normalizeIp(vercel);
+  if (!env.vercel && !env.trustForwarded) return null;
 
   if (env.trustForwarded) {
     const fwd = h.get("x-forwarded-for");

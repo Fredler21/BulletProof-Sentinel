@@ -123,8 +123,5 @@ export function isAutoBlockEnabled(s: DetectionSettings): boolean {
   return s.autoBlockEnabled ?? (process.env.AUTO_BLOCK_ENABLED ?? "").toLowerCase() === "true";
 }
 
-/** Requests per minute from one IP before it counts as a flood. */
-export function floodPerMinute(): number {
-  const n = Number.parseInt(process.env.FLOOD_PER_IP_PER_MIN ?? "", 10);
-  return Number.isFinite(n) && n > 0 ? n : 120;
-}
+/** Requests per minute from one IP before it counts as a flood; the middleware reads the same parser. */
+export { floodPerMinute } from "@/lib/floodConfig";

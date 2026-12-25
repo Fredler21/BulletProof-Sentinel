@@ -90,6 +90,7 @@ function AlertList({
         return (
           <li key={a.id}>
             <Link
+              prefetch={false}
               href={`/dashboard/alerts/${a.id}`}
               className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-sentinel-panelHover/60 md:items-center md:px-5"
             >

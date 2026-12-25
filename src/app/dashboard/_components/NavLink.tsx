@@ -72,9 +72,12 @@ export function NavLink({
   }
 
   // Sidebar: the 64px icon rail. Icon only, label in a tooltip and for screen readers.
+  // No prefetch: the rail is on every page, and prefetching all of it from
+  // every page view would count toward the operator's own flood limit.
   return (
     <Link
       href={href}
+      prefetch={false}
       title={label}
       aria-current={active ? "page" : undefined}
       className={

@@ -243,7 +243,7 @@ export default async function InvestigatePage({
                       <SeverityBadge severity={a.severity} />
                       <span className="truncate text-sm text-sentinel-body">{a.title}</span>
                     </div>
-                    <Link href={`/dashboard/alerts/${a.id}`} className="text-xs text-sentinel-accent hover:underline">
+                    <Link prefetch={false} href={`/dashboard/alerts/${a.id}`} className="text-xs text-sentinel-accent hover:underline">
                       Open alert
                     </Link>
                   </li>

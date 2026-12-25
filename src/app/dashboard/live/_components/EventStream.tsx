@@ -89,6 +89,7 @@ export function EventStream({
                     <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-sev-${it.severity} sm:hidden`} />
                     {it.ip ? (
                       <Link
+                        prefetch={false}
                         href={`/dashboard/investigate?ip=${encodeURIComponent(it.ip)}`}
                         className="shrink-0 text-sentinel-accent hover:underline"
                       >

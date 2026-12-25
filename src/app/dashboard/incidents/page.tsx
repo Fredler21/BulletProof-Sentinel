@@ -63,6 +63,7 @@ export default async function IncidentsPage(): Promise<React.ReactElement> {
                 <td className="px-4 py-2 text-right">
                   {i.ip && (
                     <Link
+                      prefetch={false}
                       href={`/dashboard/blocklist`}
                       className="text-xs text-sentinel-accent hover:underline"
                     >

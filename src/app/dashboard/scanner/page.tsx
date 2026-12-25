@@ -69,6 +69,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
                   </td>
                   <td className="px-5 py-2 text-right">
                     <Link
+                      prefetch={false}
                       href={`/dashboard/scanner/${s.id}`}
                       className="text-xs text-sentinel-accent hover:underline"
                     >

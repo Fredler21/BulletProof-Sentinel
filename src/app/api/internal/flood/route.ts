@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { floodSecret } from "@/lib/floodConfig";
 import type { FloodReport } from "@/lib/floodWindow";
 import { isIp } from "@/lib/ip";
 import { recordFlood } from "@/lib/server/detections";
@@ -16,7 +17,7 @@ const MAX_PATH_LENGTH = 200;
  * is refused.
  */
 function authorized(req: NextRequest): boolean {
-  const secret = process.env.INTERNAL_SECRET || process.env.CRON_SECRET;
+  const secret = floodSecret();
   if (!secret) return false;
   const given = Buffer.from(req.headers.get("x-internal-secret") ?? "");
   const expected = Buffer.from(secret);

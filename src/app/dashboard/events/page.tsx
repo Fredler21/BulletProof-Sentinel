@@ -79,6 +79,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                       <td className="text-xs">
                         {project ? (
                           <Link
+                            prefetch={false}
                             href={`/dashboard/projects/${project.id}`}
                             className="text-sentinel-accent hover:underline"
                           >
@@ -97,6 +98,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
                       <td className="font-mono text-xs">
                         {e.ip ? (
                           <Link
+                            prefetch={false}
                             href={`/dashboard/investigate?ip=${encodeURIComponent(e.ip)}`}
                             className="text-sentinel-accent hover:underline"
                           >

@@ -155,7 +155,9 @@ A daily cron (see `vercel.json`) calls `/api/cron/scans` with `Authorization: Be
 
 Set `ALERT_WEBHOOK_URL` to a Slack, Discord, Teams or generic JSON webhook and every new alert at or above `ALERT_WEBHOOK_MIN_SEVERITY` (default `high`) is posted there, with a link back to the dashboard when `SENTINEL_PUBLIC_URL` is set. Brute force and flood detections raise their own alert and go through the same webhook, one alert per address instead of one per attempt.
 
-Flood detection runs in the edge middleware, which reports to `/api/internal/flood` over a shared secret. Set `INTERNAL_SECRET` to that secret (it falls back to `CRON_SECRET` when empty) and `FLOOD_PER_IP_PER_MIN` to the number of requests one address may make in a minute before it counts as a flood (default 120). The flood counter identifies clients the same way as the rest of the app: on Vercel from the platform headers, elsewhere from `X-Forwarded-For` unless `TRUST_FORWARDED_FOR=false`.
+Flood detection runs in the edge middleware, which reports to `/api/internal/flood` over a shared secret. Set `INTERNAL_SECRET` to that secret (it falls back to `CRON_SECRET` when empty) and `FLOOD_PER_IP_PER_MIN` to the number of requests one address may make in a minute before it counts as a flood (default 120). The flood counter identifies clients the same way as the rest of the app: on Vercel from the platform headers, elsewhere from `X-Forwarded-For` (then `X-Real-IP`) unless `TRUST_FORWARDED_FOR=false`.
+
+On Vercel the platform sets the client address itself, so none of what follows applies. A self hosted install must sit behind a reverse proxy that overwrites `X-Forwarded-For` (rather than appending to it) or sets `X-Real-IP` itself. Without one, anyone can write those headers, and every per address feature (flood detection, the brute force flag, auto block and the per address rate limits) can be dodged or pointed at an innocent address. `TRUST_FORWARDED_FOR=false` reads neither header and turns per address detection off entirely, which is the safe choice when the app is reached directly.
 
 ## Testing
 

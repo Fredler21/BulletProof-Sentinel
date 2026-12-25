@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
+import { floodPerMinute, floodSecret } from "@/lib/floodConfig";
 import { FloodWindow } from "@/lib/floodWindow";
 import { isHoneypotPath } from "@/lib/honeypotPaths";
 import { envTrust, ipFromHeaders, isLoopback } from "@/lib/ip";
@@ -26,19 +27,13 @@ export function isFloodExempt(pathname: string): boolean {
   return FLOOD_EXEMPT.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
-/** FLOOD_PER_IP_PER_MIN, a positive integer; 120 when unset or invalid. */
-function floodThreshold(): number {
-  const n = Number(process.env.FLOOD_PER_IP_PER_MIN);
-  return Number.isInteger(n) && n > 0 ? n : 120;
-}
-
 /**
  * Per instance and in memory only: Firestore is touched only when a report
  * comes back, through the internal flood route.
  */
 const floodWindow = new FloodWindow({
   windowMs: 60_000,
-  threshold: floodThreshold(),
+  threshold: floodPerMinute(),
   maxIps: 2000,
   reportCooldownMs: 5 * 60_000,
 });
@@ -99,7 +94,7 @@ export function middleware(req: NextRequest, event: NextFetchEvent): NextRespons
   const ip = ipFromHeaders(req.headers, envTrust());
   if (ip && !isLoopback(ip) && !isFloodExempt(pathname)) {
     const report = floodWindow.hit(ip, pathname.slice(0, 200), Date.now());
-    const secret = process.env.INTERNAL_SECRET || process.env.CRON_SECRET;
+    const secret = floodSecret();
     if (report && secret) {
       event.waitUntil(
         fetch(new URL("/api/internal/flood", req.url), {

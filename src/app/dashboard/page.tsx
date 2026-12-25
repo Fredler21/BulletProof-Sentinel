@@ -159,7 +159,7 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
                         className={`h-2 w-2 shrink-0 rounded-full ${hot ? "bg-sentinel-accent" : "bg-sentinel-faint/40"}`}
                         aria-label={hot ? "Hit in the last 24 hours" : "Quiet"}
                       />
-                      <Link href={`/dashboard/honeypots/${t.id}`} className="min-w-0 flex-1">
+                      <Link prefetch={false} href={`/dashboard/honeypots/${t.id}`} className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium text-sentinel-fg">{t.name}</span>
                         <span className="block truncate font-mono text-[11px] text-sentinel-faint">{t.path}</span>
                       </Link>
@@ -283,6 +283,7 @@ function AttackerTable({ sources }: { sources: LiveStatsPayload["topSources24h"]
                 <span className="flex items-center gap-2">
                   <span className={`h-2 w-2 shrink-0 rounded-full bg-sev-${s.worst}`} aria-label={s.worst} />
                   <Link
+                    prefetch={false}
                     href={`/dashboard/investigate?ip=${encodeURIComponent(s.ip)}`}
                     className="text-sentinel-fg hover:text-sentinel-accent"
                   >
@@ -302,6 +303,7 @@ function AttackerTable({ sources }: { sources: LiveStatsPayload["topSources24h"]
               <td>
                 <span className="flex items-center gap-2">
                   <Link
+                    prefetch={false}
                     href={`/dashboard/investigate?ip=${encodeURIComponent(s.ip)}`}
                     className="btn-ghost text-[12px]"
                   >
@@ -339,6 +341,7 @@ function AlertRows({ alerts }: { alerts: AlertItem[] }): React.ReactElement {
       {alerts.map((a) => (
         <li key={a.id}>
           <Link
+            prefetch={false}
             href={`/dashboard/alerts/${a.id}`}
             className="flex items-center gap-3 py-2.5 transition-colors hover:bg-sentinel-panelHover/60"
           >
@@ -396,6 +399,7 @@ function EventTable({ events }: { events: SecurityEvent[] }): React.ReactElement
               <td className="font-mono text-[12px]">
                 {e.ip ? (
                   <Link
+                    prefetch={false}
                     href={`/dashboard/investigate?ip=${encodeURIComponent(e.ip)}`}
                     className="text-sentinel-accent hover:underline"
                   >

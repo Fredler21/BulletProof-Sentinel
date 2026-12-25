@@ -546,6 +546,24 @@ async function main() {
       check("parallel attempts raise exactly one brute force alert counting at least the threshold", parAlerts.length === 1 && parCount >= 5, JSON.stringify(parAlerts.map((a) => a.title)));
     }
 
+    console.log("\nSign in failure beacon");
+    {
+      // Any site can make a browser send a simple POST; only a same origin
+      // JSON beacon may count a failure against an address.
+      const beaconIp = "203.0.113.153";
+      const send = (headers, body) => fetch(base + "/api/auth/failure", { method: "POST", headers: { "x-forwarded-for": beaconIp, ...headers }, body });
+      const bare = await send({}, new TextEncoder().encode("{}"));
+      const plain = await send({ "content-type": "text/plain" }, "{}");
+      const crossSite = await send({ "content-type": "application/json", origin: "https://elsewhere.example" }, "{}");
+      check("the beacon refuses a body with no content type or text/plain", bare.status === 415 && plain.status === 415, `${bare.status} ${plain.status}`);
+      check("the beacon refuses JSON from another origin", crossSite.status === 403, String(crossSite.status));
+      const refusedEvents = ((await json(await get("/api/events", { headers: A }))).events ?? []).filter((e) => e.ip === beaconIp);
+      check("a refused beacon records nothing", refusedEvents.length === 0, JSON.stringify(refusedEvents.map((e) => e.type)));
+      const ok = await send({ "content-type": "application/json", origin: base }, "{}");
+      const counted = ((await json(await get("/api/events", { headers: A }))).events ?? []).filter((e) => e.ip === beaconIp);
+      check("the sign in page's own JSON beacon still counts a failure", ok.status === 202 && counted.length === 1 && counted[0].type === "auth.login.failure", `${ok.status} ${JSON.stringify(counted.map((e) => e.type))}`);
+    }
+
     console.log("\nFlood detection");
     {
       const floodIp = "203.0.113.151";

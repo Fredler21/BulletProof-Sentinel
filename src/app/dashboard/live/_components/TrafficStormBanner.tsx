@@ -49,6 +49,7 @@ export function TrafficStormBanner({
           {storm.ips.map((f) => (
             <li key={f.ip} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <Link
+                prefetch={false}
                 href={"/dashboard/investigate?ip=" + encodeURIComponent(f.ip)}
                 className="font-mono text-sentinel-fg underline-offset-2 hover:underline"
               >
