@@ -153,7 +153,9 @@ A daily cron (see `vercel.json`) calls `/api/cron/scans` with `Authorization: Be
 
 ## Alert notifications
 
-Set `ALERT_WEBHOOK_URL` to a Slack, Discord, Teams or generic JSON webhook and every new alert at or above `ALERT_WEBHOOK_MIN_SEVERITY` (default `high`) is posted there, with a link back to the dashboard when `SENTINEL_PUBLIC_URL` is set.
+Set `ALERT_WEBHOOK_URL` to a Slack, Discord, Teams or generic JSON webhook and every new alert at or above `ALERT_WEBHOOK_MIN_SEVERITY` (default `high`) is posted there, with a link back to the dashboard when `SENTINEL_PUBLIC_URL` is set. Brute force and flood detections raise their own alert and go through the same webhook, one alert per address instead of one per attempt.
+
+Flood detection runs in the edge middleware, which reports to `/api/internal/flood` over a shared secret. Set `INTERNAL_SECRET` to that secret (it falls back to `CRON_SECRET` when empty) and `FLOOD_PER_IP_PER_MIN` to the number of requests one address may make in a minute before it counts as a flood (default 120). The flood counter identifies clients the same way as the rest of the app: on Vercel from the platform headers, elsewhere from `X-Forwarded-For` unless `TRUST_FORWARDED_FOR=false`.
 
 ## Testing
 
@@ -163,22 +165,41 @@ npm run lint        # ESLint
 npm test            # unit tests (vitest)
 npm run build
 npm run test:e2e    # starts the production build with an in-memory Firebase and exercises every flow
+npm run shoot       # screenshot sweep of every page, both shifts and four screen sizes
 ```
 
 The end-to-end run also boots a deliberately vulnerable mock site (a fake PHP and WordPress install with a leaked `.env`, open CORS and no security headers) on loopback, registers it as a verified asset, scans it and checks that the scanner reports every weakness. The honeypot and Embed API paths are hit from spoofed addresses to prove that events, alerts and auto blocking fire. That loopback target is only reachable while the in-memory fake is active and `SENTINEL_SCAN_ALLOW_LOOPBACK=1` is set, and only for scan targets; webhooks and quick checks keep refusing private addresses.
+
+Two scenarios cover the detections end to end. The brute force scenario posts six failed logins to a decoy from one address and checks that the BRUTE FORCE flag shows in the live feed and the investigator and that the six attempts produced exactly one alert. The flood scenario sends a burst of requests from one address and checks the flood.detected event, the single alert, the storm report in the live stats, and that the internal flood route refuses a wrong secret.
+
+
+`npm run shoot` drives a headless browser (puppeteer, dev only) against the production build with seeded data and writes one image per page, per shift and per screen size (360 by 800 up to 1440 by 900) to `tests/visual/out/`, which is git ignored. I look through them after a visual change.
 
 The end-to-end suite sets `SENTINEL_FAKE_FIREBASE=1`, which swaps Firestore and Auth for an in-memory fake. That switch is ignored on Vercel so it can never be turned on in production. The GitHub Actions workflow in `.github/workflows/ci.yml` runs all of the above on every push and pull request.
 
 ## Design
 
-The console is a navy sidebar on the left and a cool grey canvas on the right. The sidebar carries the logo, the navigation grouped by job (Monitor, Defend, Assess, Intelligence and, for admins, Admin) and the signed in operator. A slim top bar holds the global search, the monitoring dot and the sign out button. Page titles sit plainly on the canvas above white cards. It ships in two shifts:
+The look is called Obsidian Gold: near black panels, warm off white text and one gold accent that is used sparingly, for the active navigation item, the primary button, the live pulse, key numbers and chart lines. It ships in two shifts, and the full token tables are in [`docs/design/obsidian-gold.md`](docs/design/obsidian-gold.md).
 
-* **Day shift** is the default: a grey canvas, white cards with one pixel borders and a soft shadow, dark slate text and an indigo accent.
-* **Night shift** is one switch away, in the top bar of every page, for long sessions in dim rooms. The canvas turns near black, the cards deep navy, the accent a lighter indigo. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
+* **Night shift** is the default. Anyone who never touched the toggle gets it.
+* **Day shift** is the light twin: a warm grey canvas, white cards and a darker gold that still passes contrast on white. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
 
-On tablets the sidebar collapses to an icon rail. On phones it disappears: a bottom tab bar pins Overview, Alerts, Events and Honeypots and a More sheet lists every other section. Alerts are rows with a round severity disc, honeypots are small tiles with a live status dot, and data tables scroll inside their card on narrow screens. Every page was checked at 360 by 800 (Android phones), 768 by 1024 and 1024 by 1366 (iPads) and 1440 by 900 (laptops) in both shifts.
+On tablets and desktops a 64 pixel icon rail on the left holds the navigation grouped by job (Monitor, Defend, Assess, Intelligence and, for admins, Admin), with a tooltip on every icon. A command bar across the top holds the palette trigger, the global threat level, the Night and Day toggle, the bell with the open alert count and the avatar menu. Press Ctrl K anywhere for the command palette to jump to a page, an alert or an address. On phones the rail disappears: a bottom tab bar pins Overview, Alerts, Events and Honeypots and a More sheet lists every other section. The Overview is a bento grid of tiles, and every page was checked on a phone, two iPad sizes and a laptop in both shifts. The Live console stays dark in both shifts, because it is a terminal.
 
-Both shifts share Inter for the interface, JetBrains Mono for addresses, paths and counters, twelve pixel cards and a five step severity scale (rose, orange, amber, sky, teal). The Live console stays dark in both shifts, because it is a terminal. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes (`surface`, `page-head`, `sev-disc`, `table`) are in `globals.css` too. The Stitch project that holds the reference screens is named Bulletproof Sentinel AI; its design system is the indigo one and it holds the Overview (desktop and phone) and Live console reference screens.
+The attack map is MapLibre on OpenFreeMap vector tiles, so it needs no API key and no account. The style sheets (a Day style and a Night style recoloured to the obsidian palette) are JSON files in the repo. Bubbles are coloured by worst severity and sized by event count, and phones narrower than 480 pixels get the top countries list instead of the map.
+
+Every address in the console can carry attacker flags, each one a chip with a text label:
+
+* **BRUTE FORCE**: five failed logins in ten minutes, on a decoy login or the real sign in page.
+* **FLOOD**: one address sending more than 120 requests in a minute.
+* **SCANNER**: three or more different decoy paths from one address within five minutes.
+* **TOR EXIT**: the address is on the Tor exit list, refreshed by the daily cron.
+* **REPEAT OFFENDER**: the address has been seen on three or more different days.
+* **CLOUD**: the address belongs to a hosting provider (AWS, Azure, Google, DigitalOcean, Hetzner, OVH, Linode, Vultr, M247, Hostinger), which usually means a rented server rather than a person.
+
+The brute force threshold, its window and the auto block rule are edited on the Detections card of the Integrations page (threshold 3 to 50, window 5 to 60 minutes, alert dedupe 1 to 24 hours; the defaults are 5 attempts in 10 minutes with one alert per address per 6 hours). A successful sign in within an hour of a brute force flag escalates its alert to critical. The flood limit lives in the environment as `FLOOD_PER_IP_PER_MIN` (default 120), because the edge middleware cannot read Firestore, so the card shows it read only. A flood raises one alert per address per 30 minutes and puts a Traffic storm banner on the Live console.
+
+Fonts are Sora for headlines, Inter for the interface and JetBrains Mono for addresses, paths and counters, all loaded through `next/font/google`. Tokens live in `src/app/globals.css` as CSS variables and are mapped to Tailwind classes in `tailwind.config.ts`; shared component classes (`surface`, `page-head`, `sev-disc`, `table`) are in `globals.css` too. The Stitch project that holds the reference screens is named Bulletproof Sentinel AI.
 
 ## Status
 
