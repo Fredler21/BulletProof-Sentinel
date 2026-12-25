@@ -140,6 +140,15 @@ function isLoginAttempt(event: SecurityEvent): boolean {
   return event.type === "honeypot.credentials" || event.type === "auth.login.failure";
 }
 
+/**
+ * The path the attacker typed. Decoy credentials are stored under the trap
+ * path and carry the public one (/wp-login.php, /xmlrpc.php) in metadata.
+ */
+function attackedPath(event: SecurityEvent): string | null {
+  const publicPath = event.metadata?.publicPath;
+  return typeof publicPath === "string" && publicPath !== "" ? publicPath : event.route;
+}
+
 /** Rule 1: hostile events seen on REPEAT_MIN_DAYS different days. */
 function applyRepeat(
   activity: IpActivityDoc,
@@ -215,10 +224,11 @@ async function applyBruteForce(
   if (count < settings.bruteForceThreshold) return;
   const windowStartedAt = activity.loginAttempts[0];
 
+  const target = attackedPath(event);
   const alertId = activity.bruteForceAlertId;
   if (alertId && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) {
     const prev = activity.flags.bruteForce;
-    const route = prev?.route ?? event.route;
+    const route = prev?.route ?? target;
     activity.flags.bruteForce = { since: prev?.since ?? now, count, lastAt: now, route };
     await patchAlert(alertId, {
       title: bruteForceTitle(route, activity.ip, count, windowStartedAt, now),
@@ -226,9 +236,9 @@ async function applyBruteForce(
     return;
   }
 
-  activity.flags.bruteForce = { since: now, count, lastAt: now, route: event.route };
+  activity.flags.bruteForce = { since: now, count, lastAt: now, route: target };
   const alert = await createAlert({
-    title: bruteForceTitle(event.route, activity.ip, count, windowStartedAt, now),
+    title: bruteForceTitle(target, activity.ip, count, windowStartedAt, now),
     severity: "high",
     source: DETECTION_SOURCE,
     createdAt: now,

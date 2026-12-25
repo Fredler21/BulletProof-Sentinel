@@ -136,6 +136,13 @@ describe("applyDetections", () => {
     expect((await listRecentAlerts(50)).find((a) => a.source === "detection")?.severity).toBe("high");
   });
 
+  it("titles an XML-RPC brute force with the public path, not the trap path", async () => {
+    const xmlrpc = (at: number) => ({ ...cred(at), route: "/honeypot/xmlrpc", metadata: { publicPath: "/xmlrpc.php" } });
+    for (let i = 0; i < 5; i += 1) await applyDetections(xmlrpc(NOW + i), NOW + i);
+    const brute = (await listRecentAlerts(50)).find((a) => a.source === "detection");
+    expect(brute?.title).toBe("Brute force against /xmlrpc.php from 203.0.113.77 (5 attempts in 1 min)");
+  });
+
   it("counts real sign in failures toward the same window as decoy posts", async () => {
     for (let i = 0; i < 3; i += 1) await applyDetections(cred(NOW + i), NOW + i);
     await applyDetections({ ...cred(NOW + 3), type: "auth.login.failure", severity: "medium", route: "/login" }, NOW + 3);

@@ -515,6 +515,14 @@ async function main() {
       check("no per attempt alert after the flag", alertList.filter((a) => a.source === "honeypot.credentials" && a.ip === bfIp).length === 4);
       const dossier = await (await get(`/dashboard/investigate?ip=${bfIp}`, { headers: A })).text();
       check("investigator shows the flag", dossier.includes("BRUTE FORCE"));
+      // The decoy page lists a trap's events by route, so the credential posts
+      // must be stored under the trap path to show up there.
+      const traps = (await json(await get("/api/honeypots", { headers: A }))).traps ?? [];
+      const wpTrap = traps.find((t) => t.path === "/honeypot/wp-login");
+      const trapPage = wpTrap ? await get(`/dashboard/honeypots/${wpTrap.id}`, { headers: A }) : null;
+      const trapHtml = trapPage ? (await trapPage.text()).replace(/<!-- -->/g, "") : "";
+      const bfRow = new RegExp(`${bfIp.replace(/[.]/g, "[.]")}<div[^>]*>tried: ([^<]*)</div></td><td[^>]*>[0-9]+</td><td[^>]*>([0-9]+)</td>`).exec(trapHtml);
+      check("the WordPress trap page shows the six credential attempts and the username tried", trapPage?.status === 200 && bfRow?.[2] === "6" && (bfRow?.[1] ?? "").split(", ").includes("admin"), bfRow ? bfRow[0].slice(0, 160) : `${trapPage?.status ?? "no trap"}, row missing`);
     }
 
     console.log("\nFlood detection");
