@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node tests/e2e/run.mjs"
+    "test:e2e": "node tests/e2e/run.mjs",
+    "map:styles": "node scripts/build-map-styles.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.1",

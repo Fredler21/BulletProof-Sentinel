@@ -121,6 +121,7 @@ async function main() {
       check("no X-Powered-By", home.headers.get("x-powered-by") === null);
       const csp = home.headers.get("content-security-policy") ?? "";
       check("CSP carries a nonce", csp.includes("'nonce-") && csp.includes("frame-ancestors 'none'"), csp.slice(0, 60));
+      check("CSP allows the map tiles and the map worker", csp.includes("https://tiles.openfreemap.org") && csp.includes("worker-src 'self' blob:"), csp.slice(0, 200));
       const login = await get("/login");
       check("login page renders", login.status === 200, String(login.status));
       const loginHtml = await login.text();
