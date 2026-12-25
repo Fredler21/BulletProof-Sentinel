@@ -4,6 +4,7 @@ import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import { createAlert } from "@/lib/server/alertStore";
 import { applyAutoRules } from "@/lib/server/autoRules";
 import { cached, invalidatePrefix } from "@/lib/server/cache";
+import { applyDetections, type DetectionOutcome } from "@/lib/server/detections";
 import { getOrdered } from "@/lib/server/firestoreQuery";
 import { notifyAlert } from "@/lib/server/notify";
 import {
@@ -101,7 +102,20 @@ export async function recordSecurityEvent(
     return event;
   }
 
-  if (input.severity === "high" || input.severity === "critical") {
+  // Best effort: attacker flags. An IP that already carries a brute force or
+  // flood alert gets that alert updated instead of one alert per attempt.
+  let outcome: DetectionOutcome = { activity: null, suppressEventAlert: false, raised: [] };
+  try {
+    outcome = await applyDetections(event);
+  } catch (err) {
+    if (isQuotaError(err)) markQuotaExceeded();
+    /* never block event recording */
+  }
+
+  if (
+    !outcome.suppressEventAlert &&
+    (input.severity === "high" || input.severity === "critical")
+  ) {
     try {
       const alert = await createAlertFromEvent(event);
       await notifyAlert(alert, event);
@@ -114,7 +128,7 @@ export async function recordSecurityEvent(
 
   // Best-effort: run autonomous response rules (auto-block, etc.)
   try {
-    await applyAutoRules(event);
+    await applyAutoRules(event, outcome.activity ?? undefined);
   } catch (err) {
     if (isQuotaError(err)) markQuotaExceeded();
     /* never block event recording */

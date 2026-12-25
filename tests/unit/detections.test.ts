@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dumpStore, resetFakeFirebase } from "@/lib/firebase/fake";
+import { clearCache } from "@/lib/server/cache";
+import { applyDetections } from "@/lib/server/detections";
+import { listRecentAlerts, listRecentEvents, recordSecurityEvent } from "@/lib/server/events";
+import { DAY_MS } from "@/lib/server/flagRules";
+import type { SecurityEvent } from "@/lib/types";
+
+const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
+const MIN = 60_000;
+const IP = "203.0.113.77";
+
+let seq = 0;
+function cred(createdAt: number, ip = IP): SecurityEvent {
+  seq += 1;
+  return {
+    id: `evt-${seq}`,
+    type: "honeypot.credentials",
+    severity: "high",
+    ip,
+    userAgent: null,
+    route: "/wp-login.php",
+    message: "Credentials posted to the decoy sign in",
+    metadata: {},
+    createdAt,
+    ownerUid: null,
+  };
+}
+
+beforeEach(() => {
+  resetFakeFirebase();
+  clearCache();
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("applyDetections", () => {
+  it("does nothing for loopback, missing or caller reported addresses", async () => {
+    for (const e of [cred(NOW, "127.0.0.1"), { ...cred(NOW), ip: null }, { ...cred(NOW), metadata: { ipSource: "reported" } }]) {
+      expect(await applyDetections(e, NOW)).toEqual({ activity: null, suppressEventAlert: false, raised: [] });
+    }
+    expect(dumpStore().ip_activity ?? 0).toBe(0);
+  });
+  it("raises the brute force flag on the fifth attempt in ten minutes and alerts once", async () => {
+    for (let i = 0; i < 4; i += 1) expect((await applyDetections(cred(NOW + i * 1000), NOW + i * 1000)).raised).toEqual([]);
+    const fifth = await applyDetections(cred(NOW + 4000), NOW + 4000);
+    expect(fifth.raised).toEqual(["bruteForce"]);
+    expect(fifth.suppressEventAlert).toBe(true);
+    expect(fifth.activity?.flags.bruteForce).toMatchObject({ count: 5, route: "/wp-login.php" });
+    const sixth = await applyDetections(cred(NOW + 5000), NOW + 5000);
+    expect(sixth.raised).toEqual([]);
+    const alerts = await listRecentAlerts(50);
+    const brute = alerts.filter((a) => a.source === "detection");
+    expect(brute).toHaveLength(1);
+    expect(brute[0].title).toBe("Brute force against /wp-login.php from 203.0.113.77 (6 attempts in 1 min)");
+    expect(brute[0].severity).toBe("high");
+  });
+  it("forgets attempts outside the window", async () => {
+    for (let i = 0; i < 4; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    expect((await applyDetections(cred(NOW + 11 * MIN), NOW + 11 * MIN)).raised).toEqual([]);
+  });
+  it("flags a scanner after three decoy paths in five minutes and a repeat offender after three days", async () => {
+    const hit = (route: string, at: number) => ({ ...cred(at), type: "honeypot.trigger" as const, severity: "medium" as const, route });
+    await applyDetections(hit("/.env", NOW), NOW);
+    await applyDetections(hit("/.git/HEAD", NOW + 1), NOW + 1);
+    const third = await applyDetections(hit("/wp-config.php", NOW + 2), NOW + 2);
+    expect(third.raised).toEqual(["scanner"]);
+    await applyDetections(hit("/.env", NOW + DAY_MS), NOW + DAY_MS);
+    const day3 = await applyDetections(hit("/.env", NOW + 2 * DAY_MS), NOW + 2 * DAY_MS);
+    expect(day3.activity?.flags.repeat).toEqual({ daysSeen: 3 });
+  });
+  it("records one detection.flagged event per raised flag", async () => {
+    for (let i = 0; i < 5; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    const flagged = (await listRecentEvents(50)).filter((e) => e.type === "detection.flagged");
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].message).toBe("BRUTE FORCE flag raised for 203.0.113.77");
+  });
+  it("suppresses per attempt alerts once flagged, through recordSecurityEvent", async () => {
+    for (let i = 0; i < 6; i += 1) await recordSecurityEvent({ type: "honeypot.credentials", severity: "high", message: "try", ip: IP, route: "/wp-login.php" });
+    const alerts = await listRecentAlerts(50);
+    expect(alerts.filter((a) => a.source === "honeypot.credentials")).toHaveLength(4);
+    expect(alerts.filter((a) => a.source === "detection")).toHaveLength(1);
+  });
+});

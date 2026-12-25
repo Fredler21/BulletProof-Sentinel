@@ -1,0 +1,223 @@
+import { adminDb } from "@/lib/firebase/admin";
+import { FLAG_LABEL } from "@/lib/flags";
+import { createAlert, patchAlert } from "@/lib/server/alertStore";
+import { invalidate } from "@/lib/server/cache";
+import { getDetectionSettings } from "@/lib/server/detectionSettings";
+import { recordSecurityEvent } from "@/lib/server/events";
+import {
+  distinctRecentPaths,
+  pushDay,
+  pushLoginAttempt,
+  pushRecentPath,
+  REPEAT_MIN_DAYS,
+  SCANNER_MIN_PATHS,
+} from "@/lib/server/flagRules";
+import {
+  ACTIVITY,
+  isLoopback,
+  loadActivity,
+  saveActivity,
+  type IpActivityDoc,
+  type IpFlags,
+} from "@/lib/server/ipActivity";
+import { notifyAlert } from "@/lib/server/notify";
+import type { AttackerFlag, DetectionSettings, SecurityEvent } from "@/lib/types";
+
+/**
+ * Attacker flags. Runs after every recorded security event: one read of the
+ * ip_activity document, the rules below in order, one write.
+ */
+
+export const DETECTION_SOURCE = "detection";
+
+/** Events from an IP with a flood alert this recent raise no alert of their own. */
+const FLOOD_ALERT_WINDOW_MS = 30 * 60_000;
+
+export interface DetectionOutcome {
+  activity: IpActivityDoc | null;
+  suppressEventAlert: boolean;
+  raised: AttackerFlag[];
+}
+
+function nothing(): DetectionOutcome {
+  return { activity: null, suppressEventAlert: false, raised: [] };
+}
+
+/**
+ * Hostile event types that carry a usable client address. A loopback address
+ * means the real client is unknown, and a beacon may report an address chosen
+ * by the caller; neither may ever flag anyone. detection.flagged and system
+ * events are not counted, so recording a flag never recurses.
+ */
+export function isCountedForDetections(event: SecurityEvent): boolean {
+  const t = event.type;
+  const counted =
+    t.startsWith("honeypot.") ||
+    t.startsWith("auth.") ||
+    t === "tripwire.triggered" ||
+    t === "flood.detected";
+  if (!counted || !event.ip || isLoopback(event.ip)) return false;
+  return event.metadata?.ipSource !== "reported";
+}
+
+export function bruteForceTitle(
+  route: string | null,
+  ip: string,
+  count: number,
+  windowStartedAt: number,
+  now: number,
+): string {
+  const m = Math.max(1, Math.ceil((now - windowStartedAt) / 60_000));
+  return `Brute force against ${route ?? "the sign in"} from ${ip} (${count} attempts in ${m} min)`;
+}
+
+/** IPs whose brute force flag was last seen at or after `sinceMs`. */
+export async function countBruteForceFlags(sinceMs: number): Promise<number> {
+  const snap = await adminDb
+    .collection(ACTIVITY)
+    .where("flags.bruteForce.lastAt", ">=", sinceMs)
+    .count()
+    .get();
+  return snap.data().count;
+}
+
+function within(at: number | null, windowMs: number, now: number): boolean {
+  return at !== null && now - at < windowMs;
+}
+
+function dedupeMs(settings: DetectionSettings): number {
+  return settings.alertDedupeHours * 60 * 60_000;
+}
+
+/** Rule 1: seen on REPEAT_MIN_DAYS different days. */
+function applyRepeat(activity: IpActivityDoc, now: number, raised: AttackerFlag[]): void {
+  activity.daysSeen = pushDay(activity.daysSeen, now);
+  const n = activity.daysSeen.length;
+  if (n < REPEAT_MIN_DAYS) return;
+  if (!activity.flags.repeat) raised.push("repeat");
+  activity.flags.repeat = { daysSeen: n };
+}
+
+/** Rule 2: SCANNER_MIN_PATHS different decoy paths inside the scanner window. */
+function applyScanner(
+  activity: IpActivityDoc,
+  event: SecurityEvent,
+  now: number,
+  raised: AttackerFlag[],
+): void {
+  if (!event.type.startsWith("honeypot.")) return;
+  activity.recentPaths = pushRecentPath(activity.recentPaths, event.route ?? "/", now);
+  const distinctPaths = distinctRecentPaths(activity.recentPaths, now);
+  if (distinctPaths < SCANNER_MIN_PATHS) return;
+  const prev = activity.flags.scanner;
+  if (!prev) raised.push("scanner");
+  activity.flags.scanner = { since: prev?.since ?? now, lastAt: now, distinctPaths };
+}
+
+/**
+ * Rule 3: decoy credential posts and real sign in failures inside the brute
+ * force window. One alert per IP per dedupe window; later attempts update
+ * that alert's title instead of raising another.
+ */
+async function applyBruteForce(
+  activity: IpActivityDoc,
+  event: SecurityEvent,
+  settings: DetectionSettings,
+  now: number,
+  raised: AttackerFlag[],
+): Promise<void> {
+  if (event.type !== "honeypot.credentials" && event.type !== "auth.login.failure") return;
+  activity.loginAttempts = pushLoginAttempt(
+    activity.loginAttempts,
+    now,
+    settings.bruteForceWindowMin * 60_000,
+  );
+  const count = activity.loginAttempts.length;
+  if (count < settings.bruteForceThreshold) return;
+  const windowStartedAt = activity.loginAttempts[0];
+
+  const alertId = activity.bruteForceAlertId;
+  if (alertId && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) {
+    const prev = activity.flags.bruteForce;
+    const route = prev?.route ?? event.route;
+    activity.flags.bruteForce = { since: prev?.since ?? now, count, lastAt: now, route };
+    await patchAlert(alertId, {
+      title: bruteForceTitle(route, activity.ip, count, windowStartedAt, now),
+    });
+    return;
+  }
+
+  activity.flags.bruteForce = { since: now, count, lastAt: now, route: event.route };
+  const alert = await createAlert({
+    title: bruteForceTitle(event.route, activity.ip, count, windowStartedAt, now),
+    severity: "high",
+    source: DETECTION_SOURCE,
+    createdAt: now,
+    acknowledged: false,
+    eventId: event.id,
+    ip: activity.ip,
+    status: "open",
+    assigneeUid: null,
+    assigneeName: null,
+    notesCount: 0,
+  });
+  activity.bruteForceAlertId = alert.id;
+  activity.bruteForceAlertAt = now;
+  await notifyAlert(alert, event);
+  raised.push("bruteForce");
+}
+
+/** The number carried in a detection.flagged event's metadata. */
+function flagCount(flags: IpFlags, flag: AttackerFlag): number {
+  switch (flag) {
+    case "bruteForce":
+      return flags.bruteForce?.count ?? 0;
+    case "flood":
+      return flags.flood?.peakPerMinute ?? 0;
+    case "scanner":
+      return flags.scanner?.distinctPaths ?? 0;
+    case "repeat":
+      return flags.repeat?.daysSeen ?? 0;
+    case "tor":
+    case "cloud":
+      return 1;
+  }
+}
+
+export async function applyDetections(
+  event: SecurityEvent,
+  now = Date.now(),
+): Promise<DetectionOutcome> {
+  // Uncounted events (detection.flagged, system, no usable IP) stop here,
+  // before any read.
+  const ip = event.ip;
+  if (!ip || !isCountedForDetections(event)) return nothing();
+
+  const settings = await getDetectionSettings();
+  const activity = await loadActivity(ip);
+  const raised: AttackerFlag[] = [];
+
+  applyRepeat(activity, now, raised);
+  applyScanner(activity, event, now, raised);
+  await applyBruteForce(activity, event, settings, now, raised);
+
+  // Rule 4: once an IP carries a live brute force or flood alert, its events
+  // update that alert instead of raising one each.
+  const suppressEventAlert =
+    within(activity.bruteForceAlertAt, dedupeMs(settings), now) ||
+    within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now);
+
+  // Rule 5: one write, fresh chips on the next poll, one stream row per new flag.
+  await saveActivity(activity);
+  invalidate("flags:" + ip);
+  for (const flag of raised) {
+    await recordSecurityEvent({
+      type: "detection.flagged",
+      severity: "medium",
+      message: FLAG_LABEL[flag] + " flag raised for " + ip,
+      metadata: { flag, ip, count: flagCount(activity.flags, flag) },
+    });
+  }
+
+  return { activity, suppressEventAlert, raised };
+}
