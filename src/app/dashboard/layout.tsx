@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/server/session";
-import { ensureRoleForUser, ROLE_LABEL } from "@/lib/server/roles";
+import { canRespond, ensureRoleForUser, ROLE_LABEL } from "@/lib/server/roles";
 import { Sidebar } from "@/app/dashboard/_components/Sidebar";
 import { MobileNav } from "@/app/dashboard/_components/MobileNav";
-import { Icon } from "@/app/dashboard/_components/Icon";
+import { CommandPalette } from "@/app/dashboard/_components/CommandPalette";
 import { CommandBar } from "@/app/dashboard/_components/CommandBar";
 import { getThreatSnapshot } from "@/lib/server/liveSnapshot";
 import { listRecentAlerts } from "@/lib/server/events";
@@ -63,25 +63,7 @@ export default async function DashboardLayout({
           threat={threat}
           openAlerts={openAlerts}
           initialDark={theme === "dark"}
-          searchSlot={
-            <form action="/dashboard/search" role="search" className="relative">
-              <Icon
-                name="search"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sentinel-faint"
-              />
-              <input
-                name="q"
-                type="search"
-                placeholder="Search, jump or ask..."
-                aria-label="Search the console"
-                autoComplete="off"
-                className="input h-9 pl-9 pr-16"
-              />
-              <kbd className="kbd pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 sm:inline-flex">
-                Ctrl K
-              </kbd>
-            </form>
-          }
+          searchSlot={<CommandPalette groups={groups} canBlock={canRespond(role.role)} />}
         />
 
         <main id="main" className="mx-auto w-full max-w-console px-4 pb-24 pt-6 md:px-6 md:pb-12">

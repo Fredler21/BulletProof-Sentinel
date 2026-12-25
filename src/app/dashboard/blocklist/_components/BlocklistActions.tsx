@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 export function BlocklistActions(): React.ReactElement {
   const router = useRouter();
-  const [ip, setIp] = useState<string>("");
+  const searchParams = useSearchParams();
+  const [ip, setIp] = useState<string>(searchParams.get("ip") ?? "");
   const [reason, setReason] = useState<string>("");
   const [ttlHours, setTtlHours] = useState<string>("24");
   const [busy, setBusy] = useState<boolean>(false);
