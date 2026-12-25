@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { listAllAssets } from "@/lib/server/assets";
 import { scanAndRecord } from "@/lib/server/scanRunner";
+import { refreshTorExitList } from "@/lib/server/torExits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,5 +50,6 @@ export async function GET(req: NextRequest): Promise<Response> {
       });
     }
   }
-  return NextResponse.json({ ok: true, scanned: results.length, results });
+  const torExits = await refreshTorExitList();
+  return NextResponse.json({ ok: true, scanned: results.length, results, torExits });
 }

@@ -5,6 +5,7 @@ import { invalidate } from "@/lib/server/cache";
 import { getDetectionSettings } from "@/lib/server/detectionSettings";
 import { recordSecurityEvent } from "@/lib/server/events";
 import {
+  DAY_MS,
   distinctRecentPaths,
   pushDay,
   pushLoginAttempt,
@@ -21,6 +22,7 @@ import {
   type IpFlags,
 } from "@/lib/server/ipActivity";
 import { notifyAlert } from "@/lib/server/notify";
+import { isTorExit } from "@/lib/server/torExits";
 import type { AlertItem, AttackerFlag, DetectionSettings, SecurityEvent } from "@/lib/types";
 
 /**
@@ -140,6 +142,26 @@ function applyScanner(
 }
 
 /**
+ * Rule 2b: the Tor exit list, checked at most once a day per address. The
+ * flag is raised only when it was absent before.
+ */
+async function applyTor(
+  activity: IpActivityDoc,
+  ip: string,
+  now: number,
+  raised: AttackerFlag[],
+): Promise<void> {
+  if (activity.torCheckedAt !== null && now - activity.torCheckedAt < DAY_MS) return;
+  if (await isTorExit(ip)) {
+    if (!activity.flags.tor) raised.push("tor");
+    activity.flags.tor = { checkedAt: now };
+  } else {
+    delete activity.flags.tor;
+  }
+  activity.torCheckedAt = now;
+}
+
+/**
  * Rule 3: decoy credential posts and real sign in failures inside the brute
  * force window. One alert per IP per dedupe window; later attempts update
  * that alert's title instead of raising another. A new alert goes on
@@ -248,6 +270,7 @@ export async function applyDetections(
 
   applyRepeat(activity, event, now, raised);
   applyScanner(activity, event, now, raised);
+  await applyTor(activity, ip, now, raised);
   await applyBruteForce(activity, event, settings, now, raised, toNotify);
   await applySuccessEscalation(activity, event, now, toNotify);
 
