@@ -342,6 +342,16 @@ export interface IntegrationSettings {
   updatedBy: string | null;
 }
 
+export interface DetectionSettings {
+  bruteForceThreshold: number;
+  bruteForceWindowMin: number;
+  alertDedupeHours: number;
+  autoBlockEnabled: boolean | null;
+  autoBlockThreshold: number;
+  updatedAt: number;
+  updatedBy: string | null;
+}
+
 export interface RouteCount {
   route: string;
   count: number;
