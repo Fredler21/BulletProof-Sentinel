@@ -3,59 +3,62 @@
 @tailwind utilities;
 
 /* ---------- Shifts ----------
-   Day shift (light) is the default. Night shift adds `.dark` to <html>.
+   Night shift (dark) is the default and is set by `.dark` on <html>. Day
+   shift is the twin, kept when the theme cookie says `light`.
    Values are RGB triplets so Tailwind opacity modifiers keep working.
-   The band tokens colour the navy sidebar and the dark hero surfaces. */
+   The band tokens colour the sidebar and the dark hero surfaces. */
 :root {
   color-scheme: light;
-  --s-bg:245 247 251;
+  --s-bg:246 245 242;
   --s-panel:255 255 255;
-  --s-panel-hover:247 249 252;
-  --s-border:226 232 240;
-  --s-border-strong:203 213 225;
-  --s-accent:79 70 229;
-  --s-accent-hover:67 56 202;
-  --s-accent-muted:224 231 255;
+  --s-panel-hover:250 249 247;
+  --s-border:235 233 228;
+  --s-border-strong:214 211 205;
+  --s-accent:184 134 11;
+  --s-accent-hover:154 112 10;
+  --s-accent-muted:246 236 210;
+  --s-gold-muted: rgb(var(--s-accent) / 0.12);
   --s-on-accent:255 255 255;
-  --s-band:15 23 42;
-  --s-band-deep:9 14 30;
-  --s-on-band:226 232 240;
-  --s-fg:15 23 42;
-  --s-body:51 65 85;
-  --s-muted:100 116 139;
-  --s-faint:148 163 184;
-  --s-dim:203 213 225;
-  --sev-critical:225 29 72;
+  --s-band:11 11 13;
+  --s-band-deep:6 6 8;
+  --s-on-band:245 244 240;
+  --s-fg:28 25 23;
+  --s-body:68 64 60;
+  --s-muted:87 83 78;
+  --s-faint:168 162 158;
+  --s-dim:231 229 224;
+  --sev-critical:220 38 38;
   --sev-high:234 88 12;
-  --sev-medium:217 119 6;
+  --sev-medium:202 138 4;
   --sev-low:2 132 199;
-  --sev-healthy:13 148 136;
+  --sev-healthy:15 118 110;
 }
 
 .dark {
   color-scheme: dark;
-  --s-bg:9 13 24;
-  --s-panel:15 21 36;
-  --s-panel-hover:20 28 46;
-  --s-border:30 41 59;
-  --s-border-strong:51 65 85;
-  --s-accent:129 140 248;
-  --s-accent-hover:165 180 252;
-  --s-accent-muted:49 46 129;
-  --s-on-accent:9 13 24;
-  --s-band:7 10 20;
-  --s-band-deep:4 6 14;
-  --s-on-band:226 232 240;
-  --s-fg:241 245 249;
-  --s-body:203 213 225;
-  --s-muted:148 163 184;
-  --s-faint:100 116 139;
-  --s-dim:71 85 105;
-  --sev-critical:251 113 133;
-  --sev-high:251 146 60;
-  --sev-medium:251 191 36;
-  --sev-low:56 189 248;
-  --sev-healthy:45 212 191;
+  --s-bg:11 11 13;
+  --s-panel:20 20 23;
+  --s-panel-hover:26 26 30;
+  --s-border:35 35 40;
+  --s-border-strong:47 47 54;
+  --s-accent:227 179 65;
+  --s-accent-hover:240 199 94;
+  --s-accent-muted:45 39 28;
+  --s-gold-muted: rgb(var(--s-accent) / 0.12);
+  --s-on-accent:26 19 0;
+  --s-band:11 11 13;
+  --s-band-deep:6 6 8;
+  --s-on-band:245 244 240;
+  --s-fg:245 244 240;
+  --s-body:201 200 194;
+  --s-muted:163 163 158;
+  --s-faint:111 111 106;
+  --s-dim:58 58 66;
+  --sev-critical:255 92 122;
+  --sev-high:255 143 77;
+  --sev-medium:242 193 78;
+  --sev-low:79 179 255;
+  --sev-healthy:61 214 184;
 }
 
 html,
@@ -144,6 +147,10 @@ body {
 
 /* ---------- Components (Stitch design system) ---------- */
 @layer components {
+  .page-head h1 {
+    @apply font-display;
+  }
+
   .surface {
     @apply rounded-xl border border-sentinel-border bg-sentinel-panel shadow-card;
   }

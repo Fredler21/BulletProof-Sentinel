@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 /**
  * Design tokens for the Sentinel console. Two shifts share one set of class
- * names: Day shift (light, default) and Night shift (dark). The values live
+ * names: Night shift (dark, default) and Day shift (light). The values live
  * as CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is
  * the severity scale. The Live console keeps the night palette in both
  * shifts and uses the same tokens.
@@ -45,14 +45,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["Inter Variable", "Inter", "system-ui", "sans-serif"],
-        mono: [
-          "JetBrains Mono Variable",
-          "JetBrains Mono",
-          "ui-monospace",
-          "SFMono-Regular",
-          "monospace",
-        ],
+        sans: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        display: ["var(--font-sora)", "Sora", "system-ui", "sans-serif"],
+        mono: ["var(--font-jetbrains)", "JetBrains Mono", "ui-monospace", "monospace"],
       },
       fontSize: {
         "headline-lg": ["28px", { lineHeight: "36px", letterSpacing: "-0.02em", fontWeight: "600" }],

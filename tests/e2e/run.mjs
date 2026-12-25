@@ -19,6 +19,8 @@ const require = createRequire(import.meta.url);
 const NEXT_BIN = require.resolve("next/dist/bin/next");
 const CRON_SECRET = "e2e-cron-secret";
 
+const DARK_RE = /<html[^>]*class="[^"]*\bdark\b/;
+
 const failures = [];
 let passed = 0;
 
@@ -124,14 +126,16 @@ async function main() {
       const loginHtml = await login.text();
       const cssHref = /href="([^"]+.css)"/.exec(loginHtml)?.[1];
       const css = cssHref ? await (await get(cssHref)).text() : "";
-      check("app pages ship the Inter and JetBrains Mono webfonts", css.includes("Inter Variable") && css.includes("JetBrains Mono Variable"), cssHref ?? "no stylesheet");
+      check("app pages self host Sora, Inter and JetBrains Mono through next/font", css.includes("__Sora") && css.includes("__Inter") && css.includes("__JetBrains_Mono"), cssHref ?? "no stylesheet");
       const homeHtml = await home.text();
-      check("day shift (light) is the default: no dark class on <html>", !/<html[^>]*class="[^"]*\bdark\b/.test(homeHtml));
+      check("night shift is the default: dark class on <html>", DARK_RE.test(homeHtml));
       check("night shift switch is rendered", homeHtml.includes('role="switch"') && homeHtml.includes("Night shift"));
       const night = await get("/login", { headers: { cookie: "sentinel-theme=dark" } });
-      check("night shift cookie renders the dark theme on the server", /<html[^>]*class="[^"]*\bdark\b/.test(await night.text()));
+      check("night shift cookie renders the dark theme on the server", DARK_RE.test(await night.text()));
       const junk = await get("/login", { headers: { cookie: "sentinel-theme=purple" } });
-      check("unknown theme cookie falls back to day shift", !/<html[^>]*class="[^"]*\bdark\b/.test(await junk.text()));
+      check("unknown theme cookie falls back to night shift", DARK_RE.test(await junk.text()));
+      const day = await get("/login", { headers: { cookie: "sentinel-theme=light" } });
+      check("an explicit day shift cookie keeps day shift", !DARK_RE.test(await day.text()));
     }
 
     console.log("\nHoneypot decoys answer without Firestore");

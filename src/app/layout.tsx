@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
+import { Inter, JetBrains_Mono, Sora } from "next/font/google";
 import "./globals.css";
 import { getTheme } from "@/lib/server/theme";
+
+const sora = Sora({ subsets: ["latin"], variable: "--font-sora", display: "swap" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Bulletproof Sentinel AI",
@@ -19,7 +22,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={theme === "dark" ? "dark" : undefined}
+      className={`${sora.variable} ${inter.variable} ${jetbrains.variable}${theme === "dark" ? " dark" : ""}`}
       style={{ colorScheme: theme }}
       suppressHydrationWarning
     >

@@ -2,16 +2,17 @@ import { describe, expect, it } from "vitest";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 
 describe("parseTheme", () => {
-  it("defaults to day shift (light)", () => {
-    expect(parseTheme(undefined)).toBe("light");
-    expect(parseTheme(null)).toBe("light");
-    expect(parseTheme("")).toBe("light");
-    expect(parseTheme("purple")).toBe("light");
+  it("defaults to night shift (dark)", () => {
+    expect(parseTheme(undefined)).toBe("dark");
+    expect(parseTheme(null)).toBe("dark");
+    expect(parseTheme("")).toBe("dark");
+    expect(parseTheme("purple")).toBe("dark");
+    expect(parseTheme("DARK")).toBe("dark");
   });
 
-  it("only turns on night shift for the exact value", () => {
-    expect(parseTheme("dark")).toBe("dark");
-    expect(parseTheme("DARK")).toBe("light");
+  it("keeps an explicit day shift choice", () => {
+    expect(parseTheme("light")).toBe("light");
+    expect(parseTheme("LIGHT")).toBe("dark");
   });
 
   it("uses a stable cookie name", () => {
