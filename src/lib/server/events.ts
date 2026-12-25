@@ -128,7 +128,7 @@ export async function recordSecurityEvent(
 
   // Best-effort: run autonomous response rules (auto-block, etc.)
   try {
-    await applyAutoRules(event, outcome.activity ?? undefined);
+    await applyAutoRules(event);
   } catch (err) {
     if (isQuotaError(err)) markQuotaExceeded();
     /* never block event recording */

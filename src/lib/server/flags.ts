@@ -4,7 +4,7 @@ import { activeFlags } from "@/lib/flags";
 import { getCached, invalidate, setCached } from "@/lib/server/cache";
 import { isQuotaError, markQuotaExceeded } from "@/lib/server/quotaGuard";
 import { cloudProvider } from "@/lib/server/flagRules";
-import { ACTIVITY, saveActivity, type IpActivityDoc } from "@/lib/server/ipActivity";
+import { ACTIVITY, saveCloudFlag, type IpActivityDoc } from "@/lib/server/ipActivity";
 import type { AttackerFlag, GeoInfo } from "@/lib/types";
 
 const CACHE_MS = 15_000;
@@ -59,10 +59,9 @@ export async function noteCloudFromGeo(geo: Map<string, GeoInfo>, now = Date.now
         const ip = chunk[j];
         const info = geo.get(ip);
         if (!info) continue;
-        const provider = cloudProvider(info.org, info.asn);
-        const next = { ...(doc as IpActivityDoc), ip, flags: { ...(doc.flags ?? {}) }, cloudCheckedAt: now };
-        if (provider) next.flags.cloud = { provider };
-        await saveActivity(next);
+        // A merge of the two cloud fields, never a copy of the document read
+        // above: a detection may have stored new attempts or an alert id since.
+        await saveCloudFlag(ip, cloudProvider(info.org, info.asn), now);
         invalidate(key(ip));
         writes++;
       }

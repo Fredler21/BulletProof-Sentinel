@@ -1,8 +1,8 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { FLAG_LABEL } from "@/lib/flags";
 import type { FloodReport } from "@/lib/floodWindow";
-import { createAlert, patchAlert } from "@/lib/server/alertStore";
-import { invalidate } from "@/lib/server/cache";
+import { alertRef, newAlertRef } from "@/lib/server/alertStore";
+import { invalidate, invalidatePrefix } from "@/lib/server/cache";
 import { getDetectionSettings } from "@/lib/server/detectionSettings";
 import { recordSecurityEvent } from "@/lib/server/events";
 import {
@@ -16,9 +16,10 @@ import {
 } from "@/lib/server/flagRules";
 import {
   ACTIVITY,
+  activityData,
+  activityFrom,
+  activityRef,
   isLoopback,
-  loadActivity,
-  saveActivity,
   type IpActivityDoc,
   type IpFlags,
 } from "@/lib/server/ipActivity";
@@ -27,8 +28,10 @@ import { isTorExit } from "@/lib/server/torExits";
 import type { AlertItem, AttackerFlag, DetectionSettings, SecurityEvent } from "@/lib/types";
 
 /**
- * Attacker flags. Runs after every recorded security event: one read of the
- * ip_activity document, the rules below in order, one write.
+ * Attacker flags. Runs after every recorded security event: one transaction
+ * that reads the ip_activity document (and the alert the event may update),
+ * runs the rules below in order and writes once. Webhooks and flag rows
+ * follow the commit.
  */
 
 export const DETECTION_SOURCE = "detection";
@@ -40,6 +43,24 @@ export interface DetectionOutcome {
   activity: IpActivityDoc | null;
   suppressEventAlert: boolean;
   raised: AttackerFlag[];
+}
+
+type AlertPatch = Partial<Pick<AlertItem, "title" | "severity">>;
+
+/**
+ * The one alert an event can create or change. A login attempt touches the
+ * brute force alert, a sign in success its escalation, a flood report the
+ * flood alert; nothing touches two.
+ */
+interface AlertBook {
+  /** The stored alert the event may update, read in the transaction; null when absent. */
+  stored: AlertItem | null;
+  /** The id a new alert takes. Chosen before the transaction, so a retry rewrites one document. */
+  newId: string;
+  write:
+    | { kind: "create"; alert: AlertItem }
+    | { kind: "patch"; patch: AlertPatch; notify: boolean }
+    | null;
 }
 
 function nothing(): DetectionOutcome {
@@ -200,20 +221,44 @@ async function applyTor(
   activity.torCheckedAt = now;
 }
 
+function detectionAlert(id: string, title: string, event: SecurityEvent, ip: string, now: number): AlertItem {
+  return {
+    id,
+    title,
+    severity: "high",
+    source: DETECTION_SOURCE,
+    createdAt: now,
+    acknowledged: false,
+    eventId: event.id,
+    ip,
+    status: "open",
+    assigneeUid: null,
+    assigneeName: null,
+    notesCount: 0,
+  };
+}
+
+/** The stored alert an event of this type may update. */
+function storedAlertId(activity: IpActivityDoc, event: SecurityEvent): string | null {
+  if (isLoginAttempt(event) || event.type === "auth.login.success") return activity.bruteForceAlertId;
+  if (event.type === "flood.detected") return activity.floodAlertId;
+  return null;
+}
+
 /**
  * Rule 3: decoy credential posts and real sign in failures inside the brute
  * force window. One alert per IP per dedupe window; later attempts update
- * that alert's title instead of raising another. A new alert goes on
- * `toNotify`; its webhook is sent only after the document is saved.
+ * that alert's title instead of raising another. A new alert's webhook is
+ * sent only after the transaction commits.
  */
-async function applyBruteForce(
+function applyBruteForce(
   activity: IpActivityDoc,
   event: SecurityEvent,
   settings: DetectionSettings,
   now: number,
   raised: AttackerFlag[],
-  toNotify: AlertItem[],
-): Promise<void> {
+  book: AlertBook,
+): void {
   if (!isLoginAttempt(event)) return;
   activity.loginAttempts = pushLoginAttempt(
     activity.loginAttempts,
@@ -225,56 +270,52 @@ async function applyBruteForce(
   const windowStartedAt = activity.loginAttempts[0];
 
   const target = attackedPath(event);
-  const alertId = activity.bruteForceAlertId;
-  if (alertId && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) {
+  if (activity.bruteForceAlertId && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) {
     const prev = activity.flags.bruteForce;
     const route = prev?.route ?? target;
     activity.flags.bruteForce = { since: prev?.since ?? now, count, lastAt: now, route };
-    await patchAlert(alertId, {
-      title: bruteForceTitle(route, activity.ip, count, windowStartedAt, now),
-    });
+    if (book.stored) {
+      book.write = {
+        kind: "patch",
+        patch: { title: bruteForceTitle(route, activity.ip, count, windowStartedAt, now) },
+        notify: false,
+      };
+    }
     return;
   }
 
   activity.flags.bruteForce = { since: now, count, lastAt: now, route: target };
-  const alert = await createAlert({
-    title: bruteForceTitle(target, activity.ip, count, windowStartedAt, now),
-    severity: "high",
-    source: DETECTION_SOURCE,
-    createdAt: now,
-    acknowledged: false,
-    eventId: event.id,
-    ip: activity.ip,
-    status: "open",
-    assigneeUid: null,
-    assigneeName: null,
-    notesCount: 0,
-  });
+  const alert = detectionAlert(
+    book.newId,
+    bruteForceTitle(target, activity.ip, count, windowStartedAt, now),
+    event,
+    activity.ip,
+    now,
+  );
+  book.write = { kind: "create", alert };
   activity.bruteForceAlertId = alert.id;
   activity.bruteForceAlertAt = now;
-  toNotify.push(alert);
   raised.push("bruteForce");
 }
 
 /**
  * Rule 3b: a real sign in within an hour of the brute force flag turns its
- * alert critical and sends a second webhook (after the save, like the first).
+ * alert critical and sends a second webhook (after the commit, like the first).
  */
-async function applySuccessEscalation(
+function applySuccessEscalation(
   activity: IpActivityDoc,
   event: SecurityEvent,
   now: number,
-  toNotify: AlertItem[],
-): Promise<void> {
+  book: AlertBook,
+): void {
   if (event.type !== "auth.login.success") return;
   const flag = activity.flags.bruteForce;
-  const alertId = activity.bruteForceAlertId;
-  if (!flag || !alertId || now - flag.since >= 60 * 60_000) return;
-  const alert = await patchAlert(alertId, {
-    severity: "critical",
-    title: "Brute force followed by a successful sign in from " + activity.ip,
-  });
-  if (alert) toNotify.push(alert);
+  if (!flag || !book.stored || now - flag.since >= 60 * 60_000) return;
+  book.write = {
+    kind: "patch",
+    patch: { severity: "critical", title: "Brute force followed by a successful sign in from " + activity.ip },
+    notify: true,
+  };
 }
 
 /** The flood alert title; once the alert exists the count is the peak. */
@@ -286,16 +327,16 @@ function floodTitle(path: string, count: number, ip: string): string {
  * Rule 3c: a flood report from the edge middleware. One alert per IP per
  * thirty minutes; a later report inside that window rewrites the alert's
  * title with the new peak instead of raising another. The flag is raised
- * again only when it was absent or had been quiet for a day. A new alert
- * goes on `toNotify`, like the brute force one.
+ * again only when it was absent or had been quiet for a day. A new alert's
+ * webhook waits for the commit, like the brute force one.
  */
-async function applyFlood(
+function applyFlood(
   activity: IpActivityDoc,
   event: SecurityEvent,
   now: number,
   raised: AttackerFlag[],
-  toNotify: AlertItem[],
-): Promise<void> {
+  book: AlertBook,
+): void {
   if (event.type !== "flood.detected") return;
   const count = typeof event.metadata?.count === "number" ? event.metadata.count : 0;
   const prev = activity.flags.flood;
@@ -304,28 +345,17 @@ async function applyFlood(
   const peak = Math.max(kept?.peakPerMinute ?? 0, count);
   activity.flags.flood = { since: kept?.since ?? now, peakPerMinute: peak, lastAt: now, path: event.route };
 
-  const alertId = activity.floodAlertId;
-  if (alertId && within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now)) {
-    await patchAlert(alertId, { title: floodTitle(event.route ?? "/", peak, activity.ip) });
+  if (activity.floodAlertId && within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now)) {
+    if (book.stored) {
+      book.write = { kind: "patch", patch: { title: floodTitle(event.route ?? "/", peak, activity.ip) }, notify: false };
+    }
     return;
   }
 
-  const alert = await createAlert({
-    title: event.message,
-    severity: "high",
-    source: DETECTION_SOURCE,
-    createdAt: now,
-    acknowledged: false,
-    eventId: event.id,
-    ip: activity.ip,
-    status: "open",
-    assigneeUid: null,
-    assigneeName: null,
-    notesCount: 0,
-  });
+  const alert = detectionAlert(book.newId, event.message, event, activity.ip, now);
+  book.write = { kind: "create", alert };
   activity.floodAlertId = alert.id;
   activity.floodAlertAt = now;
-  toNotify.push(alert);
 }
 
 /** The number carried in a detection.flagged event's metadata. */
@@ -355,42 +385,68 @@ export async function applyDetections(
   if (!ip || !isCountedForDetections(event)) return nothing();
 
   const settings = await getDetectionSettings();
-  const activity = await loadActivity(ip);
-  const raised: AttackerFlag[] = [];
-  const toNotify: AlertItem[] = [];
+  const newAlert = newAlertRef();
 
-  applyRepeat(activity, event, now, raised);
-  applyScanner(activity, event, now, raised);
-  await applyTor(activity, ip, now, raised);
-  await applyBruteForce(activity, event, settings, now, raised, toNotify);
-  await applySuccessEscalation(activity, event, now, toNotify);
-  await applyFlood(activity, event, now, raised, toNotify);
+  // Firestore transactions read everything before they write and may run the
+  // callback again on contention, so the callback only reads through `tx`,
+  // computes, then writes through `tx`. Nothing in it writes on its own.
+  const result = await adminDb.runTransaction(async (tx) => {
+    const ref = activityRef(ip);
+    const snap = await tx.get(ref);
+    const activity = activityFrom(ip, snap.data() as Partial<IpActivityDoc> | undefined, now);
+    const storedId = storedAlertId(activity, event);
+    const storedSnap = storedId ? await tx.get(alertRef(storedId)) : null;
+    const book: AlertBook = {
+      stored: storedSnap?.exists ? (storedSnap.data() as AlertItem) : null,
+      newId: newAlert.id,
+      write: null,
+    };
+    const raised: AttackerFlag[] = [];
 
-  // Rule 4: a live brute force alert stands in for further login attempts
-  // from that IP; a live flood alert stands in for any of its events. A
-  // flood report never raises the generic alert: rule 3c owns its alert.
-  const suppressEventAlert =
-    event.type === "flood.detected" ||
-    (isLoginAttempt(event) && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) ||
-    within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now);
+    applyRepeat(activity, event, now, raised);
+    applyScanner(activity, event, now, raised);
+    await applyTor(activity, ip, now, raised);
+    applyBruteForce(activity, event, settings, now, raised, book);
+    applySuccessEscalation(activity, event, now, book);
+    applyFlood(activity, event, now, raised, book);
 
-  // Rule 5: one write, fresh chips on the next poll, then the webhooks and one
-  // stream row per new flag. Webhooks wait for the save so a concurrent attempt
-  // from the same IP sees the stored alert id during the slow outbound call.
-  await saveActivity(activity);
+    // Rule 4: a live brute force alert stands in for further login attempts
+    // from that IP; a live flood alert stands in for any of its events. A
+    // flood report never raises the generic alert: rule 3c owns its alert.
+    const suppressEventAlert =
+      event.type === "flood.detected" ||
+      (isLoginAttempt(event) && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) ||
+      within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now);
+
+    // Rule 5: one write for the activity document and at most one for an alert.
+    let notify: AlertItem | null = null;
+    if (book.write?.kind === "create") {
+      tx.set(newAlert, book.write.alert);
+      notify = book.write.alert;
+    } else if (book.write?.kind === "patch" && book.stored) {
+      tx.update(alertRef(book.stored.id), book.write.patch);
+      if (book.write.notify) notify = { ...book.stored, ...book.write.patch };
+    }
+    tx.set(ref, activityData(activity, now));
+    return { activity, raised, suppressEventAlert, notify, alertWritten: book.write !== null };
+  });
+
+  // After the commit: fresh chips and lists on the next poll, then the webhook
+  // and one stream row per new flag.
   invalidate("flags:" + ip);
-  for (const alert of toNotify) await notifyAlert(alert, event);
-  for (const flag of raised) {
+  if (result.alertWritten) invalidatePrefix("alerts:");
+  if (result.notify) await notifyAlert(result.notify, event);
+  for (const flag of result.raised) {
     await recordSecurityEvent({
       type: "detection.flagged",
       severity: "medium",
       message: FLAG_LABEL[flag] + " flag raised for " + ip,
       ip,
-      metadata: { flag, ip, count: flagCount(activity.flags, flag) },
+      metadata: { flag, ip, count: flagCount(result.activity.flags, flag) },
     });
   }
 
-  return { activity, suppressEventAlert, raised };
+  return { activity: result.activity, suppressEventAlert: result.suppressEventAlert, raised: result.raised };
 }
 
 /**

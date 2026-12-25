@@ -6,7 +6,7 @@ import * as activity from "@/lib/server/ipActivity";
 
 vi.mock("@/lib/server/ipActivity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/server/ipActivity")>()),
-  saveActivity: vi.fn(),
+  saveCloudFlag: vi.fn(),
 }));
 
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
@@ -21,7 +21,7 @@ describe("noteCloudFromGeo failure", () => {
     const { emptyActivity } = await vi.importActual<typeof import("@/lib/server/ipActivity")>("@/lib/server/ipActivity");
     const real = await vi.importActual<typeof import("@/lib/server/ipActivity")>("@/lib/server/ipActivity");
     await real.saveActivity(emptyActivity("203.0.113.5", NOW));
-    vi.mocked(activity.saveActivity).mockRejectedValueOnce(new Error("down"));
+    vi.mocked(activity.saveCloudFlag).mockRejectedValueOnce(new Error("down"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const geo = new Map([["203.0.113.5", { ip: "203.0.113.5", org: "Amazon", asn: "AS16509", country: null, countryCode: null, region: null, city: null, lat: null, lon: null, cachedAt: NOW }]]);
     await expect(noteCloudFromGeo(geo, NOW)).resolves.toBeUndefined();

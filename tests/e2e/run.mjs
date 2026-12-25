@@ -525,6 +525,27 @@ async function main() {
       check("the WordPress trap page shows the six credential attempts and the username tried", trapPage?.status === 200 && bfRow?.[2] === "6" && (bfRow?.[1] ?? "").split(", ").includes("admin"), bfRow ? bfRow[0].slice(0, 160) : `${trapPage?.status ?? "no trap"}, row missing`);
     }
 
+    console.log("\nParallel brute force");
+    {
+      // Brute force tools post in parallel threads; the attempts must all
+      // count and still raise a single alert.
+      const parIp = "203.0.113.152";
+      const posts = await Promise.all(
+        Array.from({ length: 8 }, (_, i) =>
+          fetch(base + "/wp-login.php", {
+            method: "POST",
+            redirect: "manual",
+            headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": parIp, "user-agent": "e2e-parallel" },
+            body: `log=admin&pwd=parallel${i}`,
+          }),
+        ),
+      );
+      check("eight parallel attempts all answer like WordPress", posts.every((r) => r.status === 303), posts.map((r) => r.status).join(","));
+      const parAlerts = ((await json(await get("/api/alerts", { headers: A }))).alerts ?? []).filter((a) => a.source === "detection" && a.ip === parIp);
+      const parCount = Number(/^Brute force against \/wp-login\.php from 203\.0\.113\.152 \(([0-9]+) attempts in [0-9]+ min\)$/.exec(parAlerts[0]?.title ?? "")?.[1] ?? 0);
+      check("parallel attempts raise exactly one brute force alert counting at least the threshold", parAlerts.length === 1 && parCount >= 5, JSON.stringify(parAlerts.map((a) => a.title)));
+    }
+
     console.log("\nFlood detection");
     {
       const floodIp = "203.0.113.151";
