@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import type { LiveSource } from "@/lib/liveTypes";
 import { flagFromCountryCode, SEV_BG } from "./format";
 
@@ -90,6 +91,11 @@ export function SourcesPanel({ sources }: { sources: LiveSource[] }): React.Reac
                       {s.count}
                     </span>
                   </div>
+                  {s.flags.length > 0 && (
+                    <div className="mt-1.5">
+                      <FlagChips flags={s.flags} />
+                    </div>
+                  )}
                   <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-sentinel-border">
                     <div
                       className="h-full rounded-full bg-sentinel-accent"

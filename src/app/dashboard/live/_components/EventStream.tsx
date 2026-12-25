@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { LiveFeedItem } from "@/lib/liveTypes";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { Icon } from "@/app/dashboard/_components/Icon";
 import { clock, flagFromCountryCode, SEV_RGB_VAR, typeLabel } from "./format";
 import type { StreamStatus } from "./useLiveStream";
@@ -96,6 +97,7 @@ export function EventStream({
                     ) : (
                       <span className="shrink-0 text-sentinel-faint">no address</span>
                     )}
+                    <FlagChips flags={it.flags} />
                     {flag && (
                       <span className="shrink-0 text-[13px]" title={it.geo?.country ?? undefined}>
                         {flag}

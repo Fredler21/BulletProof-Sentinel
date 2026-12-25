@@ -20,6 +20,7 @@ export interface LiveFeedItem {
     asn: string | null;
   } | null;
   coords: { lat: number; lon: number } | null;
+  flags: AttackerFlag[];
 }
 
 export interface LiveFeedResponse {

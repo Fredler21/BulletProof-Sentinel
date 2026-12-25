@@ -2,6 +2,8 @@ import { adminDb } from "@/lib/firebase/admin";
 import { cached } from "@/lib/server/cache";
 import { listBlockedIps } from "@/lib/server/blocklist";
 import { listRecentAlerts } from "@/lib/server/events";
+import { countBruteForceFlags } from "@/lib/server/detections";
+import { getFlagsForIps, noteCloudFromGeo } from "@/lib/server/flags";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { listTraps } from "@/lib/server/honeypots";
 import {
@@ -13,7 +15,7 @@ import {
   threatLevel,
 } from "@/lib/server/liveStats";
 import type { LiveStatsPayload, LiveThreat } from "@/lib/liveTypes";
-import type { AttackerFlag, SecurityEvent } from "@/lib/types";
+import type { SecurityEvent } from "@/lib/types";
 
 export async function eventsSince(since: number, limit: number): Promise<SecurityEvent[]> {
   const snap = await adminDb
@@ -49,7 +51,12 @@ export function getLiveSnapshot(): Promise<LiveStatsPayload> {
       listTraps(),
     ]);
     const ips = [...new Set([...hourEvents, ...dayEvents].map((e) => e.ip).filter((ip): ip is string => !!ip))].slice(0, 200);
-    const geo = await getGeoForIps(ips);
+    const [geo, flags, bruteForceFlags24h] = await Promise.all([
+      getGeoForIps(ips),
+      getFlagsForIps(ips, now),
+      countBruteForceFlags(now - DAY_MS),
+    ]);
+    void noteCloudFromGeo(geo);
     return buildLiveStats({
       now,
       hourEvents,
@@ -59,11 +66,11 @@ export function getLiveSnapshot(): Promise<LiveStatsPayload> {
       blocked,
       traps,
       geo,
-      flags: new Map<string, AttackerFlag[]>(),
+      flags,
       lastMinuteCount: 0,
       hourCount: 0,
       floodFlags: [],
-      bruteForceFlags24h: 0,
+      bruteForceFlags24h,
     });
   });
 }
