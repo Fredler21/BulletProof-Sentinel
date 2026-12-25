@@ -71,25 +71,27 @@ export function NavLink({
     );
   }
 
-  // Sidebar: lives on the navy rail. Labels hide on the tablet icon rail.
+  // Sidebar: the 64px icon rail. Icon only, label in a tooltip and for screen readers.
   return (
     <Link
       href={href}
       title={label}
       aria-current={active ? "page" : undefined}
       className={
-        "group flex items-center justify-center gap-3 rounded-lg px-2 py-[7px] text-[13px] font-medium transition-colors lg:justify-start lg:px-3 " +
+        "group relative flex h-10 w-10 items-center justify-center rounded-md transition-colors " +
         (active
-          ? "bg-sentinel-accent text-white shadow-[0_6px_16px_-8px_rgba(79,70,229,0.9)]"
-          : "text-sentinel-onBand/75 hover:bg-sentinel-onBand/10 hover:text-sentinel-onBand")
+          ? "text-sentinel-accent bg-sentinel-accentMuted before:absolute before:-left-3 before:top-2 before:h-6 before:w-0.5 before:rounded-full before:bg-sentinel-accent"
+          : "text-sentinel-muted hover:bg-sentinel-panelHover hover:text-sentinel-fg")
       }
     >
-      <Icon
-        name={icon}
-        className={"h-[18px] w-[18px] shrink-0 " + (active ? "text-white" : "text-sentinel-onBand/60 group-hover:text-sentinel-onBand")}
-        strokeWidth={active ? 2.1 : 1.8}
-      />
-      <span className="hidden lg:inline">{label}</span>
+      <Icon name={icon} className="h-[18px] w-[18px] shrink-0" strokeWidth={active ? 2.1 : 1.8} />
+      <span className="sr-only">{label}</span>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md border border-sentinel-border bg-sentinel-panel px-2 py-1 text-[12px] text-sentinel-fg opacity-0 shadow-raised transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      >
+        {label}
+      </span>
     </Link>
   );
 }
