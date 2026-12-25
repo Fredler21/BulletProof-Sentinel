@@ -89,8 +89,33 @@ function dedupeMs(settings: DetectionSettings): number {
   return settings.alertDedupeHours * 60 * 60_000;
 }
 
-/** Rule 1: seen on REPEAT_MIN_DAYS different days. */
-function applyRepeat(activity: IpActivityDoc, now: number, raised: AttackerFlag[]): void {
+/**
+ * Hostile in themselves. Sign in successes and sign ups are still counted
+ * (the document is loaded for them) but never make an address a repeat offender.
+ */
+function isHostile(event: SecurityEvent): boolean {
+  const t = event.type;
+  return (
+    t.startsWith("honeypot.") ||
+    t === "tripwire.triggered" ||
+    t === "flood.detected" ||
+    t === "auth.login.failure"
+  );
+}
+
+/** The attempts a brute force alert summarises. */
+function isLoginAttempt(event: SecurityEvent): boolean {
+  return event.type === "honeypot.credentials" || event.type === "auth.login.failure";
+}
+
+/** Rule 1: hostile events seen on REPEAT_MIN_DAYS different days. */
+function applyRepeat(
+  activity: IpActivityDoc,
+  event: SecurityEvent,
+  now: number,
+  raised: AttackerFlag[],
+): void {
+  if (!isHostile(event)) return;
   activity.daysSeen = pushDay(activity.daysSeen, now);
   const n = activity.daysSeen.length;
   if (n < REPEAT_MIN_DAYS) return;
@@ -126,7 +151,7 @@ async function applyBruteForce(
   now: number,
   raised: AttackerFlag[],
 ): Promise<void> {
-  if (event.type !== "honeypot.credentials" && event.type !== "auth.login.failure") return;
+  if (!isLoginAttempt(event)) return;
   activity.loginAttempts = pushLoginAttempt(
     activity.loginAttempts,
     now,
@@ -197,14 +222,14 @@ export async function applyDetections(
   const activity = await loadActivity(ip);
   const raised: AttackerFlag[] = [];
 
-  applyRepeat(activity, now, raised);
+  applyRepeat(activity, event, now, raised);
   applyScanner(activity, event, now, raised);
   await applyBruteForce(activity, event, settings, now, raised);
 
-  // Rule 4: once an IP carries a live brute force or flood alert, its events
-  // update that alert instead of raising one each.
+  // Rule 4: a live brute force alert stands in for further login attempts
+  // from that IP; a live flood alert stands in for any of its events.
   const suppressEventAlert =
-    within(activity.bruteForceAlertAt, dedupeMs(settings), now) ||
+    (isLoginAttempt(event) && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) ||
     within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now);
 
   // Rule 5: one write, fresh chips on the next poll, one stream row per new flag.

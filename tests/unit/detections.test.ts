@@ -84,4 +84,27 @@ describe("applyDetections", () => {
     expect(alerts.filter((a) => a.source === "honeypot.credentials")).toHaveLength(4);
     expect(alerts.filter((a) => a.source === "detection")).toHaveLength(1);
   });
+  it("counts repeat days from hostile events only, never from sign in successes", async () => {
+    const days = [NOW, NOW + DAY_MS, NOW + 2 * DAY_MS];
+    const success = (at: number) => ({ ...cred(at), type: "auth.login.success" as const, severity: "low" as const, route: "/api/auth/session" });
+    const hit = (at: number) => ({ ...cred(at), type: "honeypot.trigger" as const, severity: "medium" as const, route: "/.env" });
+    for (const at of days) {
+      const signedIn = await applyDetections(success(at), at);
+      expect(signedIn.activity?.flags.repeat).toBeUndefined();
+      expect(signedIn.activity?.daysSeen).toEqual([]);
+    }
+    let last = await applyDetections(hit(days[0]), days[0]);
+    for (const at of days.slice(1)) last = await applyDetections(hit(at), at);
+    expect(last.activity?.flags.repeat).toEqual({ daysSeen: 3 });
+  });
+  it("keeps alerting on other event types from a brute forcing address", async () => {
+    const post = () => recordSecurityEvent({ type: "honeypot.credentials", severity: "high", message: "try", ip: IP, route: "/wp-login.php" });
+    for (let i = 0; i < 5; i += 1) await post();
+    await recordSecurityEvent({ type: "tripwire.triggered", severity: "high", message: "Tripwire x used by a brute forcing address", ip: IP, route: "/tripwire/x" });
+    await post();
+    const alerts = await listRecentAlerts(50);
+    expect(alerts.filter((a) => a.source === "tripwire.triggered")).toHaveLength(1);
+    expect(alerts.filter((a) => a.source === "honeypot.credentials")).toHaveLength(4);
+    expect(alerts.filter((a) => a.source === "detection")).toHaveLength(1);
+  });
 });
