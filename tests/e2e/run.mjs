@@ -126,7 +126,8 @@ async function main() {
       const loginHtml = await login.text();
       const cssHref = /href="([^"]+.css)"/.exec(loginHtml)?.[1];
       const css = cssHref ? await (await get(cssHref)).text() : "";
-      check("app pages self host Sora, Inter and JetBrains Mono through next/font", css.includes("__Sora") && css.includes("__Inter") && css.includes("__JetBrains_Mono"), cssHref ?? "no stylesheet");
+      const faceFor = (name) => new RegExp(`font-family:[ ]*["']?${name}`).test(css);
+      check("app pages self host Sora, Inter and JetBrains Mono through next/font", faceFor("Sora") && faceFor("Inter") && faceFor("JetBrains Mono") && css.includes("/_next/static/media/") && !css.includes("fonts.gstatic.com") && !css.includes("fonts.googleapis.com"), cssHref ?? "no stylesheet");
       const homeHtml = await home.text();
       check("night shift is the default: dark class on <html>", DARK_RE.test(homeHtml));
       check("night shift switch is rendered", homeHtml.includes('role="switch"') && homeHtml.includes("Night shift"));
