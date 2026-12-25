@@ -18,6 +18,7 @@ import { runVulnerableTargetChecks } from "./vulnerable-target.mjs";
 const require = createRequire(import.meta.url);
 const NEXT_BIN = require.resolve("next/dist/bin/next");
 const CRON_SECRET = "e2e-cron-secret";
+const INTERNAL_SECRET = "e2e-internal-secret";
 
 const DARK_RE = /<html[^>]*class="[^"]*\bdark\b/;
 
@@ -73,6 +74,7 @@ async function main() {
       SENTINEL_FAKE_FIREBASE: "1",
       SENTINEL_ALLOWED_EMAILS: "alice@example.com,bob@example.com",
       CRON_SECRET,
+      INTERNAL_SECRET,
       NEXT_TELEMETRY_DISABLED: "1",
       // Lets the scanner reach the vulnerable mock site on 127.0.0.1 (fake
       // mode only, see urlSafety.ts) and turns on automatic blocking so the
@@ -482,6 +484,59 @@ async function main() {
       check("live stats count the spoofed address as a source", hourCounts.has("198.51.100.91") && stats.sourcesLastHour === hourCounts.size, `${stats.sourcesLastHour} vs ${hourCounts.size}`);
       const page = await get("/dashboard/live", { headers: A });
       check("live console page renders", page.status === 200 && (await page.text()).includes("Live console"), String(page.status));
+    }
+
+    console.log("\nBrute force flag");
+    {
+      const bfIp = "203.0.113.150";
+      let last;
+      for (let i = 0; i < 6; i++) {
+        last = await fetch(base + "/wp-login.php", {
+          method: "POST",
+          redirect: "manual",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": bfIp,
+            "user-agent": "e2e-brute-force",
+            referer: base + "/wp-login.php",
+          },
+          body: `log=admin&pwd=guess${i}`,
+        });
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      check("sixth attempt still answers like WordPress", last.status === 303, String(last.status));
+      const feed = await json(await get("/api/live/feed?limit=50", { headers: A }));
+      const feedItems = feed.items ?? [];
+      check("live feed carries the BRUTE FORCE flag", feedItems.some((it) => it.ip === bfIp && (it.flags ?? []).includes("bruteForce")));
+      check("a detection.flagged row appears in the stream", feedItems.some((it) => it.type === "detection.flagged" && it.ip === bfIp));
+      const alertList = (await json(await get("/api/alerts", { headers: A }))).alerts ?? [];
+      const brute = alertList.filter((a) => a.source === "detection" && a.ip === bfIp);
+      check("exactly one brute force alert", brute.length === 1 && /^Brute force against \/wp-login\.php from 203\.0\.113\.150 \(6 attempts in \d+ min\)$/.test(brute[0].title), JSON.stringify(brute.map((b) => b.title)));
+      check("no per attempt alert after the flag", alertList.filter((a) => a.source === "honeypot.credentials" && a.ip === bfIp).length === 4);
+      const dossier = await (await get(`/dashboard/investigate?ip=${bfIp}`, { headers: A })).text();
+      check("investigator shows the flag", dossier.includes("BRUTE FORCE"));
+    }
+
+    console.log("\nFlood detection");
+    {
+      const floodIp = "203.0.113.151";
+      for (let b = 0; b < 6; b++) {
+        await Promise.all(
+          Array.from({ length: 25 }, () => get("/.env", { headers: { "x-forwarded-for": floodIp, "user-agent": "e2e-flood" } })),
+        );
+      }
+      await new Promise((r) => setTimeout(r, 1_500));
+      const evs = (await json(await get("/api/events", { headers: A }))).events ?? [];
+      check("flood.detected event recorded", evs.some((e) => e.type === "flood.detected" && e.ip === floodIp));
+      const alerts2 = (await json(await get("/api/alerts", { headers: A }))).alerts ?? [];
+      const floodAlerts = alerts2.filter((a) => a.source === "detection" && a.ip === floodIp);
+      check("one flood alert", floodAlerts.length === 1 && floodAlerts[0].title.startsWith("HTTP flood on /.env:"), JSON.stringify(floodAlerts.map((f) => f.title)));
+      // The stats snapshot is cached for five seconds, so let any earlier copy expire.
+      await new Promise((r) => setTimeout(r, 5_200));
+      const stormStats = await json(await get("/api/live/stats", { headers: A }));
+      check("stats report the storm", stormStats.storm?.active === true && (stormStats.storm?.ips ?? []).some((f) => f.ip === floodIp), JSON.stringify(stormStats.storm).slice(0, 160));
+      const wrong = await post("/api/internal/flood", { ip: "203.0.113.9", count: 500, topPaths: ["/"] }, { "x-internal-secret": "nope" });
+      check("a wrong internal secret is refused", wrong.status === 401, String(wrong.status));
     }
 
     console.log("\nSign-out revocation");
