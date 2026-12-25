@@ -139,7 +139,7 @@ export interface GeoInfo {
   cachedAt: number;
 }
 
-// ---------- Phase 3 — AI Copilot ----------
+// ---------- Phase 3: AI Copilot ----------
 
 export interface MitreMapping {
   tacticId: string; // e.g. "TA0001"
@@ -183,7 +183,7 @@ export interface IncidentReport {
   createdAt: number;
 }
 
-// ---------- Phase 4 — Autonomous Operations & Collaboration ----------
+// ---------- Phase 4: Autonomous Operations & Collaboration ----------
 
 export type BlockSource =
   | "manual"
@@ -213,7 +213,7 @@ export interface AlertNote {
   createdAt: number;
 }
 
-// ---------- Phase 5 — Enterprise Ecosystem ----------
+// ---------- Phase 5: Enterprise Ecosystem ----------
 
 export type UserRole =
   | "super-admin"
@@ -290,7 +290,7 @@ export interface ComplianceFrameworkSummary {
   scorePct: number;
 }
 
-// ---------- Phase 6 — Embeddable Honeypot API ----------
+// ---------- Phase 6: Embeddable Honeypot API ----------
 
 export interface HoneypotProject {
   id: string;

@@ -39,7 +39,7 @@ export default async function IncidentsPage(): Promise<React.ReactElement> {
                   <SeverityBadge severity={i.severity} />
                 </td>
                 <td className="px-4 py-2 font-mono text-xs text-sentinel-accent">
-                  {i.ip ?? "—"}
+                  {i.ip ?? "-"}
                 </td>
                 <td className="px-4 py-2 text-sentinel-body">{i.eventCount}</td>
                 <td className="px-4 py-2">

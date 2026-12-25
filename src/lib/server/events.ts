@@ -94,7 +94,7 @@ export async function recordSecurityEvent(
       markQuotaExceeded();
       // eslint-disable-next-line no-console
       console.warn(
-        "[quota] Firestore write skipped — RESOURCE_EXHAUSTED. Backing off.",
+        "[quota] Firestore write skipped, RESOURCE_EXHAUSTED. Backing off.",
       );
       return event;
     }
@@ -138,7 +138,7 @@ export async function recordSecurityEvent(
 }
 
 export async function listRecentEvents(limit = 50): Promise<SecurityEvent[]> {
-  // Cache 20s — dashboard pages re-render frequently and this absorbs reloads.
+  // Cache 20s, dashboard pages re-render frequently and this absorbs reloads.
   return cached(`events:recent:${limit}`, 20_000, async () => {
     const snap = await adminDb
       .collection(EVENTS)

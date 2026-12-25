@@ -36,7 +36,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  // Changing an alert's status/assignment/ack is a triage action — viewers
+  // Changing an alert's status/assignment/ack is a triage action, viewers
   // are read-only.
   let user;
   try {

@@ -85,7 +85,7 @@ export function isPrivateIp(ip: string): boolean {
     if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
     if (h[0] === "2001" && h[1] === "0db8") return true; // documentation
     if (h[0] === "0064" && h[1] === "ff9b") {
-      // 64:ff9b::/96 NAT64 — check embedded v4
+      // 64:ff9b::/96 NAT64: check embedded v4
       const hi = parseInt(h[6], 16);
       const lo = parseInt(h[7], 16);
       return isPrivateIp(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`);

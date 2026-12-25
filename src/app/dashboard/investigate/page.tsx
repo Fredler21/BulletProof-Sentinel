@@ -217,7 +217,7 @@ export default async function InvestigatePage({
                         <SeverityBadge severity={e.severity} />
                       </td>
                       <td className="px-5 py-2 font-mono text-xs text-sentinel-body">{e.type}</td>
-                      <td className="px-5 py-2 font-mono text-xs text-sentinel-accent">{e.route ?? "—"}</td>
+                      <td className="px-5 py-2 font-mono text-xs text-sentinel-accent">{e.route ?? "-"}</td>
                       <td className="max-w-md truncate px-5 py-2 text-sentinel-body">{e.message}</td>
                     </tr>
                   ))}

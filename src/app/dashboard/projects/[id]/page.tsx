@@ -181,7 +181,7 @@ export default async function ProjectDetailPage(
                         {g ? (
                           <>
                             <span className="mr-1">{flag(g.countryCode)}</span>
-                            {[g.city, g.country].filter(Boolean).join(", ") || "—"}
+                            {[g.city, g.country].filter(Boolean).join(", ") || "-"}
                             {g.org && (
                               <span className="block text-[10px] text-sentinel-muted">
                                 {g.org}
@@ -189,7 +189,7 @@ export default async function ProjectDetailPage(
                             )}
                           </>
                         ) : (
-                          "—"
+                          "-"
                         )}
                       </td>
                       <td className="px-4 py-2 font-mono text-xs text-sentinel-fg">
@@ -276,13 +276,13 @@ export default async function ProjectDetailPage(
                     </td>
                     <td className="px-4 py-2 font-mono text-[11px]">{e.type}</td>
                     <td className="px-4 py-2 font-mono text-xs text-sentinel-body">
-                      {e.ip ?? "—"}
+                      {e.ip ?? "-"}
                     </td>
                     <td className="px-4 py-2 font-mono text-[11px] text-sentinel-body">
-                      {e.route ?? "—"}
+                      {e.route ?? "-"}
                     </td>
                     <td className="max-w-[18rem] truncate px-4 py-2 text-[11px] text-sentinel-muted">
-                      {e.userAgent ?? "—"}
+                      {e.userAgent ?? "-"}
                     </td>
                     <td className="px-4 py-2 text-sentinel-body">{e.message}</td>
                   </tr>

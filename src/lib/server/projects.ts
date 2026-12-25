@@ -94,7 +94,7 @@ export async function bumpProjectHits(id: string): Promise<void> {
   } catch (err) {
     if (isQuotaError(err)) {
       // eslint-disable-next-line no-console
-      console.warn("[quota] bumpProjectHits skipped — RESOURCE_EXHAUSTED");
+      console.warn("[quota] bumpProjectHits skipped, RESOURCE_EXHAUSTED");
     }
     /* never block */
   }

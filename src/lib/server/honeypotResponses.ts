@@ -242,7 +242,7 @@ export async function respondAsDecoy(
 
   if (await isIpBlocked(ip)) {
     return new NextResponse(
-      stealth ? "Forbidden" : "403 forbidden — your IP is on our naughty list.",
+      stealth ? "Forbidden" : "403 forbidden, your IP is on our naughty list.",
       { status: 403, headers: headersFor("config-json", stealth) },
     );
   }

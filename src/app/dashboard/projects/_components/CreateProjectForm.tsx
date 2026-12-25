@@ -87,7 +87,7 @@ export function CreateProjectForm(): React.ReactElement {
       {createdKey && (
         <div className="mt-4 rounded-lg border border-sev-healthy/40 bg-sev-healthy/5 p-4">
           <p className="text-xs uppercase tracking-wide text-sev-healthy">
-            API key for {createdName} — copy it now, it won&rsquo;t be shown again
+            API key for {createdName}: copy it now, it won&rsquo;t be shown again
           </p>
           <div className="mt-2 flex items-center gap-2">
             <code className="flex-1 truncate rounded border border-sev-healthy/40 bg-sentinel-bg px-3 py-2 font-mono text-xs text-sev-healthy">

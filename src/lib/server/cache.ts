@@ -1,6 +1,6 @@
 /**
  * In-memory TTL cache for read-heavy API responses. Each warm serverless
- * instance keeps its own copy; that's fine — the goal is to absorb the
+ * instance keeps its own copy; that's fine, the goal is to absorb the
  * client's polling cadence (every few seconds) without re-querying Firestore.
  */
 interface Entry<T> {

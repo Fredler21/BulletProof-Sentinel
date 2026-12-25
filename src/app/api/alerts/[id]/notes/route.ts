@@ -23,7 +23,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  // Posting a note is a collaboration write — viewers are read-only.
+  // Posting a note is a collaboration write, viewers are read-only.
   let user;
   try {
     ({ user } = await requireRoleWithUser("it-admin"));

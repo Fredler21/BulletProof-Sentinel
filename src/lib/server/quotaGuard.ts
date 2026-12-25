@@ -1,5 +1,5 @@
 /**
- * Quota guard — protects Firestore free-tier writes from being exhausted by
+ * Quota guard: protects Firestore free-tier writes from being exhausted by
  * scrapers / scanners hammering the honeypot endpoints.
  *
  * Strategies (all in-memory, per serverless instance):

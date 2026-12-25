@@ -114,7 +114,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
 
                   <div className="mt-5 space-y-4">
                     <Snippet
-                      title="Hosted decoy URL (no API key — easiest)"
+                      title="Hosted decoy URL (no API key, easiest)"
                       desc={
                         <>
                           Rewrite paths like <code>/wp-admin</code> or{" "}

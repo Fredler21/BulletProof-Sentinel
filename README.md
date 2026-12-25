@@ -190,7 +190,7 @@ For questions, collaboration, or a demo, reach out through GitHub or LinkedIn.
 
 ## License
 
-**Proprietary — All Rights Reserved.**
+**Proprietary: All Rights Reserved.**
 
 The source code is published for demonstration and portfolio purposes only. It may **not** be copied, forked, redistributed, modified, or used in any product or environment without prior written permission from the author. See the [LICENSE](LICENSE) file for the full terms.
 
