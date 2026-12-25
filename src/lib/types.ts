@@ -47,6 +47,7 @@ export interface AlertItem {
   createdAt: number;
   acknowledged: boolean;
   eventId: string | null;
+  ip?: string | null;
   status?: AlertStatus;
   assigneeUid?: string | null;
   assigneeName?: string | null;

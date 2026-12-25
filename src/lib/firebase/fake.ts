@@ -165,6 +165,14 @@ class Query {
     );
     return { docs, empty: docs.length === 0, size: docs.length };
   }
+  count(): { get(): Promise<{ data(): { count: number } }> } {
+    return {
+      get: async () => {
+        const snap = await this.get();
+        return { data: () => ({ count: snap.size }) };
+      },
+    };
+  }
 }
 
 class ColRef extends Query {
@@ -198,6 +206,9 @@ export const fakeDb = {
   },
   batch(): Batch {
     return new Batch();
+  },
+  async getAll(...refs: DocRef[]): Promise<Snap[]> {
+    return Promise.all(refs.map((r) => r.get()));
   },
 };
 

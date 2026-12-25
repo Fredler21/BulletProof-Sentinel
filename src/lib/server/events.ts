@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
 import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
+import { createAlert } from "@/lib/server/alertStore";
 import { applyAutoRules } from "@/lib/server/autoRules";
 import { cached, invalidatePrefix } from "@/lib/server/cache";
 import { getOrdered } from "@/lib/server/firestoreQuery";
@@ -167,23 +168,19 @@ export async function listEventsForProject(
 }
 
 async function createAlertFromEvent(event: SecurityEvent): Promise<AlertItem> {
-  const doc = adminDb.collection(ALERTS).doc();
-  const alert: AlertItem = {
-    id: doc.id,
+  return createAlert({
     title: event.message,
     severity: event.severity,
     source: event.type,
     createdAt: event.createdAt,
     acknowledged: false,
     eventId: event.id,
+    ip: event.ip,
     status: "open",
     assigneeUid: null,
     assigneeName: null,
     notesCount: 0,
-  };
-  await doc.set(alert);
-  invalidatePrefix("alerts:");
-  return alert;
+  });
 }
 
 export async function listRecentAlerts(limit = 25): Promise<AlertItem[]> {
