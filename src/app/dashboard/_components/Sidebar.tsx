@@ -32,7 +32,7 @@ export function Sidebar({
         </span>
       </Link>
 
-      <nav className="flex w-full flex-1 flex-col items-center overflow-y-auto pb-4 pt-1 scrollbar-none">
+      <nav className="flex w-full flex-1 flex-col items-center pb-4 pt-1 scrollbar-none">
         {groups.map((g, i) => (
           <div key={g.title} className="flex flex-col items-center">
             {i > 0 ? <hr className="my-2 w-8 border-sentinel-border" /> : null}
