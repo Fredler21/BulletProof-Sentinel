@@ -4,8 +4,10 @@ import { clearCache } from "@/lib/server/cache";
 import { applyDetections } from "@/lib/server/detections";
 import { listRecentAlerts, listRecentEvents, recordSecurityEvent } from "@/lib/server/events";
 import { DAY_MS } from "@/lib/server/flagRules";
+import { loadActivity } from "@/lib/server/ipActivity";
 import type { SecurityEvent } from "@/lib/types";
 
+const savedEnv = { ...process.env };
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const MIN = 60_000;
 const IP = "203.0.113.77";
@@ -35,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  process.env = { ...savedEnv };
 });
 
 describe("applyDetections", () => {
@@ -106,5 +109,17 @@ describe("applyDetections", () => {
     expect(alerts.filter((a) => a.source === "tripwire.triggered")).toHaveLength(1);
     expect(alerts.filter((a) => a.source === "honeypot.credentials")).toHaveLength(4);
     expect(alerts.filter((a) => a.source === "detection")).toHaveLength(1);
+  });
+  it("sends the brute force webhook only after the alert id is saved on the activity document", async () => {
+    process.env.ALERT_WEBHOOK_URL = "https://hook.example/alerts";
+    const seen: (string | null)[] = [];
+    vi.stubGlobal("fetch", async () => {
+      seen.push((await loadActivity(IP)).bruteForceAlertId);
+      throw new Error("offline");
+    });
+    for (let i = 0; i < 5; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    const brute = (await listRecentAlerts(50)).find((a) => a.source === "detection");
+    expect(brute).toBeDefined();
+    expect(seen).toEqual([brute?.id]);
   });
 });

@@ -21,7 +21,7 @@ import {
   type IpFlags,
 } from "@/lib/server/ipActivity";
 import { notifyAlert } from "@/lib/server/notify";
-import type { AttackerFlag, DetectionSettings, SecurityEvent } from "@/lib/types";
+import type { AlertItem, AttackerFlag, DetectionSettings, SecurityEvent } from "@/lib/types";
 
 /**
  * Attacker flags. Runs after every recorded security event: one read of the
@@ -142,7 +142,8 @@ function applyScanner(
 /**
  * Rule 3: decoy credential posts and real sign in failures inside the brute
  * force window. One alert per IP per dedupe window; later attempts update
- * that alert's title instead of raising another.
+ * that alert's title instead of raising another. A new alert goes on
+ * `toNotify`; its webhook is sent only after the document is saved.
  */
 async function applyBruteForce(
   activity: IpActivityDoc,
@@ -150,6 +151,7 @@ async function applyBruteForce(
   settings: DetectionSettings,
   now: number,
   raised: AttackerFlag[],
+  toNotify: AlertItem[],
 ): Promise<void> {
   if (!isLoginAttempt(event)) return;
   activity.loginAttempts = pushLoginAttempt(
@@ -188,7 +190,7 @@ async function applyBruteForce(
   });
   activity.bruteForceAlertId = alert.id;
   activity.bruteForceAlertAt = now;
-  await notifyAlert(alert, event);
+  toNotify.push(alert);
   raised.push("bruteForce");
 }
 
@@ -221,10 +223,11 @@ export async function applyDetections(
   const settings = await getDetectionSettings();
   const activity = await loadActivity(ip);
   const raised: AttackerFlag[] = [];
+  const toNotify: AlertItem[] = [];
 
   applyRepeat(activity, event, now, raised);
   applyScanner(activity, event, now, raised);
-  await applyBruteForce(activity, event, settings, now, raised);
+  await applyBruteForce(activity, event, settings, now, raised, toNotify);
 
   // Rule 4: a live brute force alert stands in for further login attempts
   // from that IP; a live flood alert stands in for any of its events.
@@ -232,9 +235,12 @@ export async function applyDetections(
     (isLoginAttempt(event) && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) ||
     within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now);
 
-  // Rule 5: one write, fresh chips on the next poll, one stream row per new flag.
+  // Rule 5: one write, fresh chips on the next poll, then the webhooks and one
+  // stream row per new flag. Webhooks wait for the save so a concurrent attempt
+  // from the same IP sees the stored alert id during the slow outbound call.
   await saveActivity(activity);
   invalidate("flags:" + ip);
+  for (const alert of toNotify) await notifyAlert(alert, event);
   for (const flag of raised) {
     await recordSecurityEvent({
       type: "detection.flagged",
