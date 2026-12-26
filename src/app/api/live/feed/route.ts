@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getSessionUser } from "@/lib/server/session";
 import { getGeoForIps } from "@/lib/server/geoip";
-import { getFlagsForIps, noteCloudFromGeo } from "@/lib/server/flags";
+import { getFlagsForIps, noteCloudAfterResponse } from "@/lib/server/flags";
 import { cached } from "@/lib/server/cache";
 import { coordsFor } from "@/lib/server/liveStats";
 import type { LiveFeedItem } from "@/lib/liveTypes";
@@ -21,7 +21,7 @@ async function toItems(events: SecurityEvent[]): Promise<LiveFeedItem[]> {
   const ips = events.map((e) => e.ip).filter((ip): ip is string => !!ip);
   const geoMap = await getGeoForIps(ips);
   const flags = await getFlagsForIps(ips);
-  void noteCloudFromGeo(geoMap);
+  noteCloudAfterResponse(geoMap);
   return events.map((e) => {
     const geo = e.ip ? geoMap.get(e.ip) : undefined;
     const meta = e.metadata ?? {};

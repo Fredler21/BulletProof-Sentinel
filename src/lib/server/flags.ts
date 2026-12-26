@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { sanitizeIpId } from "@/lib/ip";
 import { activeFlags } from "@/lib/flags";
@@ -41,6 +42,21 @@ export async function getFlagsForIps(
 
 export async function getFlagsForIp(ip: string): Promise<AttackerFlag[]> {
   return (await getFlagsForIps([ip])).get(ip) ?? [];
+}
+
+/**
+ * noteCloudFromGeo once the response has gone out. On serverless an instance
+ * may freeze as soon as it answers, so a plain fire and forget call can lose
+ * the write; `after` keeps the instance until the note is done. Outside a
+ * request (unit tests, scripts) `after` throws and the note just runs.
+ */
+export function noteCloudAfterResponse(geo: Map<string, GeoInfo>): void {
+  if (geo.size === 0) return;
+  try {
+    after(() => noteCloudFromGeo(geo));
+  } catch {
+    void noteCloudFromGeo(geo);
+  }
 }
 
 /** Decide the cloud flag once per address, from geo data the caller already has. */

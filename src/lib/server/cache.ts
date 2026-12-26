@@ -43,11 +43,12 @@ export async function cached<T>(
   if (hit !== undefined) return hit;
   const inFlight = pending.get(key);
   if (inFlight) return (await inFlight) as T;
-  const fill = (async () => {
-    const value = await fetcher();
-    setCached(key, value, ttlMs);
+  const fill: Promise<T> = fetcher().then((value) => {
+    // Only a fill that is still current may store its value: an invalidation
+    // while it ran means a write landed and this value may be stale.
+    if (pending.get(key) === fill) setCached(key, value, ttlMs);
     return value;
-  })();
+  });
   pending.set(key, fill);
   try {
     return await fill;
@@ -56,14 +57,19 @@ export async function cached<T>(
   }
 }
 
+/** Drop the key, and any fill in flight for it, so the next read fetches again. */
 export function invalidate(key: string): void {
   store.delete(key);
+  pending.delete(key);
 }
 
-/** Drop every key that starts with the prefix (e.g. "events:"). */
+/** Drop every key that starts with the prefix (e.g. "events:"), and their fills in flight. */
 export function invalidatePrefix(prefix: string): void {
   for (const k of store.keys()) {
     if (k.startsWith(prefix)) store.delete(k);
+  }
+  for (const k of pending.keys()) {
+    if (k.startsWith(prefix)) pending.delete(k);
   }
 }
 

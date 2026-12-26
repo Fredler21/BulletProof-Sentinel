@@ -1,4 +1,4 @@
-import type { DocumentReference } from "firebase-admin/firestore";
+import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { sanitizeIpId } from "@/lib/ip";
 
@@ -79,9 +79,19 @@ export async function loadActivity(ip: string): Promise<IpActivityDoc> {
   return activityFrom(ip, snap.data() as Partial<IpActivityDoc> | undefined);
 }
 
-/** The document as a writer stores it. */
-export function activityData(activity: IpActivityDoc, now = Date.now()): IpActivityDoc {
-  return { ...activity, lastUpdated: now };
+/** Kept 30 days after the address was last seen, like security events. */
+export const ACTIVITY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The document as a writer stores it. `expiresAt` drives the Firestore TTL
+ * policy on ip_activity.expiresAt (enable it like the security_events one),
+ * so a quiet address's document goes away after 30 days.
+ */
+export function activityData(
+  activity: IpActivityDoc,
+  now = Date.now(),
+): IpActivityDoc & { expiresAt: Timestamp } {
+  return { ...activity, lastUpdated: now, expiresAt: Timestamp.fromMillis(now + ACTIVITY_RETENTION_MS) };
 }
 
 export async function saveActivity(activity: IpActivityDoc): Promise<void> {

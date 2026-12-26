@@ -13,7 +13,7 @@ export const HONEYPOT_TAUNTS: readonly string[] = [
   "Achievement unlocked: 'Rang the doorbell at the police station' 🚓",
   "Server says: 401 Unbothered, Moisturized, In My Lane. ✨",
   "Your packets are being read out loud at our standup meeting. 📞",
-  "Hi mom! 👋, your kid (logged from this IP at " + "an embarrassing hour)",
+  "Hi mom! 👋 Your kid (logged from this IP at an embarrassing hour) says hi.",
   "We tried to ban your IP but it begged us not to. We did it anyway. 🔨",
   "Fun fact: you're the 47th person today. Top 10 if we're being generous.",
   "Error: Hacker.exe has stopped responding. Have you tried a real job?",

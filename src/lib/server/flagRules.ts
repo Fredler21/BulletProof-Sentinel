@@ -33,17 +33,23 @@ export function pushLoginAttempt(attempts: number[], now: number, windowMs: numb
   return kept.slice(-MAX_ATTEMPTS);
 }
 
+/**
+ * Each name must start a word, so "Dawson" or "Lawson" is not AWS, and
+ * Google's home broadband (Google Fiber) is not Google Cloud. The end of a
+ * name stays open where org strings run words together ("amazonaws",
+ * "OVHcloud").
+ */
 export const CLOUD_PROVIDERS: { match: RegExp; name: string }[] = [
-  { match: /amazon|aws/i, name: "AWS" },
-  { match: /microsoft|azure/i, name: "Azure" },
-  { match: /google/i, name: "Google Cloud" },
-  { match: /digitalocean/i, name: "DigitalOcean" },
-  { match: /hetzner/i, name: "Hetzner" },
-  { match: /ovh/i, name: "OVH" },
-  { match: /linode|akamai/i, name: "Linode" },
-  { match: /vultr|choopa/i, name: "Vultr" },
-  { match: /m247/i, name: "M247" },
-  { match: /hostinger/i, name: "Hostinger" },
+  { match: /\b(amazon|aws)/i, name: "AWS" },
+  { match: /\b(microsoft|azure)/i, name: "Azure" },
+  { match: /\bgoogle\b(?!\s*fiber)/i, name: "Google Cloud" },
+  { match: /\bdigital\s*ocean/i, name: "DigitalOcean" },
+  { match: /\bhetzner/i, name: "Hetzner" },
+  { match: /\bovh/i, name: "OVH" },
+  { match: /\b(linode|akamai)/i, name: "Linode" },
+  { match: /\b(vultr|choopa)/i, name: "Vultr" },
+  { match: /\bm247\b/i, name: "M247" },
+  { match: /\bhostinger/i, name: "Hostinger" },
 ];
 
 export function cloudProvider(org: string | null, asn: string | null): string | null {

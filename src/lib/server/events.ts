@@ -33,6 +33,20 @@ export interface RecordEventInput {
   ownerUid?: string | null;
 }
 
+let warnedDetection = 0;
+function warnDetectionFailed(err: unknown): void {
+  // A detection bug must leave a trace, but at most once a minute, like the
+  // outage warning below.
+  const now = Date.now();
+  if (now - warnedDetection < 60_000) return;
+  warnedDetection = now;
+  // eslint-disable-next-line no-console
+  console.error(
+    "[recordSecurityEvent] attacker detection failed; the event was still recorded:",
+    err instanceof Error ? err.message : err,
+  );
+}
+
 let warnedUnavailable = 0;
 function warnUnavailable(err: unknown): void {
   // Log at most once a minute so an outage doesn't flood the function logs.
@@ -108,8 +122,9 @@ export async function recordSecurityEvent(
   try {
     outcome = await applyDetections(event);
   } catch (err) {
+    // Never block event recording.
     if (isQuotaError(err)) markQuotaExceeded();
-    /* never block event recording */
+    else warnDetectionFailed(err);
   }
 
   if (

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dumpStore, resetFakeFirebase } from "@/lib/firebase/fake";
 import { clearCache } from "@/lib/server/cache";
+import { alertRef } from "@/lib/server/alertStore";
 import { applyDetections, recordFlood } from "@/lib/server/detections";
 import { listRecentAlerts, listRecentEvents, recordSecurityEvent } from "@/lib/server/events";
 import { DAY_MS } from "@/lib/server/flagRules";
@@ -11,6 +12,12 @@ const savedEnv = { ...process.env };
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const MIN = 60_000;
 const IP = "203.0.113.77";
+
+/** An operator closes the alert, as the alert page does. */
+async function resolveAlert(id: string): Promise<void> {
+  await alertRef(id).update({ status: "resolved" });
+  clearCache();
+}
 
 let seq = 0;
 function cred(createdAt: number, ip = IP): SecurityEvent {
@@ -136,6 +143,41 @@ describe("applyDetections", () => {
     expect((await listRecentAlerts(50)).find((a) => a.source === "detection")?.severity).toBe("high");
   });
 
+  it("escalates once: a second sign in inside the hour neither retitles nor notifies again", async () => {
+    process.env.ALERT_WEBHOOK_URL = "https://hook.example/alerts";
+    const posted: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      posted.push(String(init.body));
+      return new Response("ok");
+    });
+    for (let i = 0; i < 5; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    const success = (at: number) => ({ ...cred(at), type: "auth.login.success" as const, severity: "low" as const });
+    await applyDetections(success(NOW + 10 * MIN), NOW + 10 * MIN);
+    expect(posted).toHaveLength(2);
+    await applyDetections(success(NOW + 20 * MIN), NOW + 20 * MIN);
+    expect(posted).toHaveLength(2);
+  });
+
+  it("raises a new brute force alert when the stored one was resolved, and never escalates a resolved one", async () => {
+    for (let i = 0; i < 5; i += 1) await applyDetections(cred(NOW + i), NOW + i);
+    const first = (await listRecentAlerts(50)).find((a) => a.source === "detection");
+    expect(first).toBeDefined();
+    await resolveAlert(first!.id);
+
+    await applyDetections({ ...cred(NOW + 30 * MIN), type: "auth.login.success", severity: "low" }, NOW + 30 * MIN);
+    expect((await listRecentAlerts(50)).find((a) => a.id === first!.id)).toMatchObject({ severity: "high", status: "resolved" });
+
+    const restart = await applyDetections(cred(NOW + 31 * MIN), NOW + 31 * MIN);
+    for (let i = 1; i < 5; i += 1) await applyDetections(cred(NOW + 31 * MIN + i), NOW + 31 * MIN + i);
+    const detections = (await listRecentAlerts(50)).filter((a) => a.source === "detection");
+    expect(detections).toHaveLength(2);
+    const second = detections.find((a) => a.id !== first!.id);
+    expect(second).toMatchObject({ status: "open", severity: "high" });
+    expect((await loadActivity(IP)).bruteForceAlertId).toBe(second!.id);
+    expect(detections.find((a) => a.id === first!.id)?.title).toBe("Brute force against /wp-login.php from 203.0.113.77 (5 attempts in 1 min)");
+    expect(restart.raised).toEqual([]);
+  });
+
   it("titles an XML-RPC brute force with the public path, not the trap path", async () => {
     const xmlrpc = (at: number) => ({ ...cred(at), route: "/honeypot/xmlrpc", metadata: { publicPath: "/xmlrpc.php" } });
     for (let i = 0; i < 5; i += 1) await applyDetections(xmlrpc(NOW + i), NOW + i);
@@ -159,6 +201,18 @@ describe("recordFlood", () => {
     expect(alerts).toHaveLength(1);
     expect(alerts[0].title).toBe("HTTP flood on /admin: 340 req/min from 203.0.113.77");
     expect((await loadActivity(IP)).flags.flood?.peakPerMinute).toBe(340);
+  });
+  it("raises a new flood alert when the stored one was resolved", async () => {
+    await recordFlood({ ip: IP, count: 200, topPaths: ["/admin"] });
+    const first = (await listRecentAlerts(10)).find((a) => a.source === "detection");
+    await resolveAlert(first!.id);
+    await recordFlood({ ip: IP, count: 340, topPaths: ["/admin"] });
+    const alerts = (await listRecentAlerts(10)).filter((a) => a.source === "detection");
+    expect(alerts).toHaveLength(2);
+    const second = alerts.find((a) => a.id !== first!.id);
+    expect(second?.status).toBe("open");
+    expect((await loadActivity(IP)).floodAlertId).toBe(second!.id);
+    expect(alerts.find((a) => a.id === first!.id)?.status).toBe("resolved");
   });
   it("suppresses per attempt alerts from a flooding address", async () => {
     await recordFlood({ ip: IP, count: 200, topPaths: ["/wp-login.php"] });

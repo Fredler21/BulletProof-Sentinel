@@ -36,6 +36,22 @@ describe("flagRules", () => {
     expect(cloudProvider("Deutsche Telekom AG", "AS3320")).toBeNull();
     expect(cloudProvider(null, null)).toBeNull();
   });
+  it("matches provider names as words, so Dawson, Lawson and Google Fiber are not clouds", () => {
+    expect(cloudProvider("Dawson College", null)).toBeNull();
+    expect(cloudProvider("Lawson Software", null)).toBeNull();
+    expect(cloudProvider("Google Fiber Inc.", "AS16591")).toBeNull();
+    expect(cloudProvider("GoogleFiber", null)).toBeNull();
+    expect(cloudProvider("Amazon.com, Inc.", null)).toBe("AWS");
+    expect(cloudProvider("AMAZON-02", null)).toBe("AWS");
+    expect(cloudProvider("Google LLC", "AS15169")).toBe("Google Cloud");
+    expect(cloudProvider("GOOGLE-CLOUD-PLATFORM", null)).toBe("Google Cloud");
+    expect(cloudProvider("Microsoft Corporation", null)).toBe("Azure");
+    expect(cloudProvider("OVHcloud", null)).toBe("OVH");
+    expect(cloudProvider("Akamai Connected Cloud", null)).toBe("Linode");
+    expect(cloudProvider("Choopa, LLC", null)).toBe("Vultr");
+    expect(cloudProvider("DigitalOcean, LLC", null)).toBe("DigitalOcean");
+    expect(cloudProvider("M247 Europe SRL", null)).toBe("M247");
+  });
   it("shows time boxed flags for a day and the others while present", () => {
     const flags = { bruteForce: { since: NOW - 25 * 60 * MIN, count: 5, lastAt: NOW - 25 * 60 * MIN, route: "/wp-login.php" }, scanner: { since: NOW, lastAt: NOW - 60 * MIN, distinctPaths: 3 }, tor: { checkedAt: NOW - 40 * DAY_MS }, cloud: { provider: "AWS" } };
     expect(activeFlags(flags, NOW)).toEqual(["scanner", "tor", "cloud"]);

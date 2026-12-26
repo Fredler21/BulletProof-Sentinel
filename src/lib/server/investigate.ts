@@ -2,7 +2,7 @@ import { promises as dns } from "node:dns";
 import { isIP } from "node:net";
 import { getBlockedIp } from "@/lib/server/blocklist";
 import { listEventsForIp, listRecentAlerts } from "@/lib/server/events";
-import { getFlagsForIp, noteCloudFromGeo } from "@/lib/server/flags";
+import { getFlagsForIp, noteCloudAfterResponse } from "@/lib/server/flags";
 import { getGeoForIp } from "@/lib/server/geoip";
 import type {
   AlertItem,
@@ -117,7 +117,7 @@ export async function investigateIp(ip: string): Promise<IpDossier> {
   const alerts = alertsR.status === "fulfilled" ? alertsForEvents(alertsR.value, events) : [];
   const summary = summarizeEvents(events);
   const geo = geoR.status === "fulfilled" ? geoR.value : null;
-  if (geo) void noteCloudFromGeo(new Map([[ip, geo]]));
+  if (geo) noteCloudAfterResponse(new Map([[ip, geo]]));
   return {
     ip,
     ...summary,

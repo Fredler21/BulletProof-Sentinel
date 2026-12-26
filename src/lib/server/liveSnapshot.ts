@@ -3,7 +3,7 @@ import { cached } from "@/lib/server/cache";
 import { listBlockedIps } from "@/lib/server/blocklist";
 import { listRecentAlerts } from "@/lib/server/events";
 import { countBruteForceFlags, countEventsSince, recentFloodFlags } from "@/lib/server/detections";
-import { getFlagsForIps, noteCloudFromGeo } from "@/lib/server/flags";
+import { getFlagsForIps, noteCloudAfterResponse } from "@/lib/server/flags";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { listTraps } from "@/lib/server/honeypots";
 import {
@@ -60,7 +60,7 @@ export function getLiveSnapshot(): Promise<LiveStatsPayload> {
       getFlagsForIps(ips, now),
       countBruteForceFlags(now - DAY_MS),
     ]);
-    void noteCloudFromGeo(geo);
+    noteCloudAfterResponse(geo);
     return buildLiveStats({
       now,
       hourEvents,

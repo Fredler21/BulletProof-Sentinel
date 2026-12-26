@@ -1,5 +1,5 @@
 import { listRecentEvents } from "@/lib/server/events";
-import { getFlagsForIps, noteCloudFromGeo } from "@/lib/server/flags";
+import { getFlagsForIps, noteCloudAfterResponse } from "@/lib/server/flags";
 import { getGeoForIps } from "@/lib/server/geoip";
 import { listProjectsForUser } from "@/lib/server/projects";
 import { requireSessionUser } from "@/lib/server/session";
@@ -32,7 +32,7 @@ export default async function EventsPage(): Promise<React.ReactElement> {
   const geo = await getGeoForIps(ips);
   // Chips are extra: a failed flags read leaves them off instead of breaking the page.
   const flags = await getFlagsForIps(ips).catch(() => new Map<string, AttackerFlag[]>());
-  void noteCloudFromGeo(geo);
+  noteCloudAfterResponse(geo);
   return (
     <div className="space-y-6">
       <div className="page-head">

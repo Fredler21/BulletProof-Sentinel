@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cached, clearCache } from "@/lib/server/cache";
+import { cached, clearCache, invalidate, invalidatePrefix } from "@/lib/server/cache";
 
 describe("cached", () => {
   beforeEach(() => clearCache());
@@ -26,5 +26,23 @@ describe("cached", () => {
     await expect(cached("k", 1000, fetcher)).rejects.toThrow("boom");
     await expect(cached("k", 1000, fetcher)).resolves.toBe("ok");
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("an invalidation during a fill makes the next read fetch again instead of joining or keeping the stale fill", async () => {
+    for (const drop of [() => invalidate("alerts:recent:100"), () => invalidatePrefix("alerts:")]) {
+      clearCache();
+      let release: (v: string) => void = () => undefined;
+      const stale = vi.fn(() => new Promise<string>((r) => (release = r)));
+      const fresh = vi.fn(async () => "fresh");
+      const first = cached("alerts:recent:100", 10_000, stale);
+      // A write lands while the first read is still in flight.
+      drop();
+      await expect(cached("alerts:recent:100", 10_000, fresh)).resolves.toBe("fresh");
+      release("stale");
+      await expect(first).resolves.toBe("stale");
+      // The stale fill finished last but must not overwrite the fresh value.
+      await expect(cached("alerts:recent:100", 10_000, fresh)).resolves.toBe("fresh");
+      expect(fresh).toHaveBeenCalledTimes(1);
+    }
   });
 });

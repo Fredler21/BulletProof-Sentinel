@@ -270,7 +270,12 @@ function applyBruteForce(
   const windowStartedAt = activity.loginAttempts[0];
 
   const target = attackedPath(event);
-  if (activity.bruteForceAlertId && within(activity.bruteForceAlertAt, dedupeMs(settings), now)) {
+  // A resolved alert stays closed: further attempts raise a new one.
+  if (
+    activity.bruteForceAlertId &&
+    within(activity.bruteForceAlertAt, dedupeMs(settings), now) &&
+    book.stored?.status !== "resolved"
+  ) {
     const prev = activity.flags.bruteForce;
     const route = prev?.route ?? target;
     activity.flags.bruteForce = { since: prev?.since ?? now, count, lastAt: now, route };
@@ -301,6 +306,7 @@ function applyBruteForce(
 /**
  * Rule 3b: a real sign in within an hour of the brute force flag turns its
  * alert critical and sends a second webhook (after the commit, like the first).
+ * Once: an alert that is already critical, or resolved, is left alone.
  */
 function applySuccessEscalation(
   activity: IpActivityDoc,
@@ -311,6 +317,7 @@ function applySuccessEscalation(
   if (event.type !== "auth.login.success") return;
   const flag = activity.flags.bruteForce;
   if (!flag || !book.stored || now - flag.since >= 60 * 60_000) return;
+  if (book.stored.status === "resolved" || book.stored.severity === "critical") return;
   book.write = {
     kind: "patch",
     patch: { severity: "critical", title: "Brute force followed by a successful sign in from " + activity.ip },
@@ -345,7 +352,12 @@ function applyFlood(
   const peak = Math.max(kept?.peakPerMinute ?? 0, count);
   activity.flags.flood = { since: kept?.since ?? now, peakPerMinute: peak, lastAt: now, path: event.route };
 
-  if (activity.floodAlertId && within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now)) {
+  // As with brute force, a resolved flood alert is never retitled.
+  if (
+    activity.floodAlertId &&
+    within(activity.floodAlertAt, FLOOD_ALERT_WINDOW_MS, now) &&
+    book.stored?.status !== "resolved"
+  ) {
     if (book.stored) {
       book.write = { kind: "patch", patch: { title: floodTitle(event.route ?? "/", peak, activity.ip) }, notify: false };
     }
