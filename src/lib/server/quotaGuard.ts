@@ -163,6 +163,7 @@ export function resetQuotaGuards(): void {
  * failure (RESOURCE_EXHAUSTED, code 8, or message contains "Quota exceeded").
  */
 export function isQuotaError(err: unknown): boolean {
+  if (err instanceof QuotaExceededError) return true;
   if (!err || typeof err !== "object") return false;
   const e = err as { code?: number | string; message?: string; status?: string };
   if (e.code === 8 || e.code === "8") return true;
@@ -184,6 +185,38 @@ export function isQuotaError(err: unknown): boolean {
       return true;
   }
   return false;
+}
+
+/**
+ * A quota failure rethrown without its gRPC code. Firestore's transaction
+ * runner retries RESOURCE_EXHAUSTED (code 8) five times, each after a 30 to
+ * 90 second backoff, which would hold a decoy request for minutes and give
+ * the trap away. An error with no code is not retried, and isQuotaError
+ * still recognises this one.
+ */
+export class QuotaExceededError extends Error {
+  readonly isQuotaError = true;
+  constructor(cause: unknown) {
+    super("Quota exceeded: " + (cause instanceof Error ? cause.message : String(cause)));
+    this.name = "QuotaExceededError";
+  }
+}
+
+/**
+ * Wraps a transaction callback so a quota error from inside it (a `tx.get`,
+ * or any other read the callback makes) ends the transaction at once instead
+ * of being retried. Every other error, contention included, passes through
+ * unchanged, so those retries still happen.
+ */
+export function failFastOnQuota<A, T>(fn: (arg: A) => Promise<T>): (arg: A) => Promise<T> {
+  return async (arg) => {
+    try {
+      return await fn(arg);
+    } catch (err) {
+      if (isQuotaError(err) && !(err instanceof QuotaExceededError)) throw new QuotaExceededError(err);
+      throw err;
+    }
+  };
 }
 
 let quotaTrippedAt = 0;

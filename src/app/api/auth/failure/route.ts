@@ -10,13 +10,20 @@ export const runtime = "nodejs";
  * would count failures against the visitor's own address. A JSON content type
  * needs a CORS preflight that this route never grants, and the browser's
  * Sec-Fetch-Site and Origin headers name the page that sent the request, so
- * only a same origin JSON beacon counts.
+ * only a same origin JSON beacon counts. Browsers set Sec-Fetch-Site
+ * truthfully, so when it is present it decides on its own; the Origin host is
+ * compared with Host (or X-Forwarded-Host) only when it is absent, because a
+ * proxy that rewrites Host would otherwise refuse the sign in page itself.
+ * A client that is not a browser can only ever count failures against its
+ * own address.
  */
 function isSameOriginJson(req: NextRequest): { ok: true } | { ok: false; status: 403 | 415 } {
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return { ok: false, status: 415 };
   const site = req.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") return { ok: false, status: 403 };
+  if (site !== null) {
+    return site === "same-origin" || site === "none" ? { ok: true } : { ok: false, status: 403 };
+  }
   const origin = req.headers.get("origin");
   if (origin !== null) {
     let originHost: string;

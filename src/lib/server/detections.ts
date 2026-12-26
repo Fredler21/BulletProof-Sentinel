@@ -1,9 +1,11 @@
+import type { Transaction } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { FLAG_LABEL } from "@/lib/flags";
 import type { FloodReport } from "@/lib/floodWindow";
 import { alertRef, newAlertRef } from "@/lib/server/alertStore";
 import { invalidate, invalidatePrefix } from "@/lib/server/cache";
 import { getDetectionSettings } from "@/lib/server/detectionSettings";
+import { failFastOnQuota } from "@/lib/server/quotaGuard";
 import { recordSecurityEvent } from "@/lib/server/events";
 import {
   DAY_MS,
@@ -402,7 +404,8 @@ export async function applyDetections(
   // Firestore transactions read everything before they write and may run the
   // callback again on contention, so the callback only reads through `tx`,
   // computes, then writes through `tx`. Nothing in it writes on its own.
-  const result = await adminDb.runTransaction(async (tx) => {
+  // A quota error ends it at once rather than being retried for minutes.
+  const result = await adminDb.runTransaction(failFastOnQuota(async (tx: Transaction) => {
     const ref = activityRef(ip);
     const snap = await tx.get(ref);
     const activity = activityFrom(ip, snap.data() as Partial<IpActivityDoc> | undefined, now);
@@ -441,7 +444,7 @@ export async function applyDetections(
     }
     tx.set(ref, activityData(activity, now));
     return { activity, raised, suppressEventAlert, notify, alertWritten: book.write !== null };
-  });
+  }));
 
   // After the commit: fresh chips and lists on the next poll, then the webhook
   // and one stream row per new flag.

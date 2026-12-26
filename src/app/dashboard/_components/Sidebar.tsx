@@ -8,6 +8,11 @@ import type { NavGroup } from "@/app/dashboard/_nav";
  * Icons only, with tooltips. Hidden on phones (see MobileNav). The item list
  * scrolls (scrollbar hidden) when a window is too short for it, and tightens
  * its rhythm in windows up to 920px tall so it rarely has to.
+ *
+ * The rail is sticky, which makes it a stacking context, so its fixed
+ * tooltips can only rise as high as the rail itself. z-10 lifts it over the
+ * page's positioned content (cards, the map) and keeps it under the command
+ * bar (z-20), which holds the command palette and the avatar menu.
  */
 export function Sidebar({
   groups,
@@ -21,7 +26,7 @@ export function Sidebar({
   const initial = displayName.slice(0, 1).toUpperCase();
   return (
     <aside
-      className="sticky top-0 hidden h-screen w-16 shrink-0 flex-col items-center border-r border-sentinel-border bg-sentinel-bg md:flex"
+      className="sticky top-0 z-10 hidden h-screen w-16 shrink-0 flex-col items-center border-r border-sentinel-border bg-sentinel-bg md:flex"
       aria-label="Console navigation"
     >
       <Link

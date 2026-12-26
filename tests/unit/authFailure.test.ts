@@ -37,7 +37,21 @@ describe("sign in failure beacon", () => {
     expect((await beacon(ip, { "content-type": "text/plain" })).status).toBe(415);
     expect((await beacon(ip, { "content-type": "application/json", "sec-fetch-site": "cross-site" })).status).toBe(403);
     expect((await beacon(ip, { "content-type": "application/json", origin: "https://evil.example" })).status).toBe(403);
+    expect(
+      (await beacon(ip, { "content-type": "application/json", "sec-fetch-site": "same-site", origin: "https://evil.example" })).status,
+    ).toBe(403);
     expect(await listEventsForIp(ip, 10)).toEqual([]);
+  });
+
+  it("trusts Sec-Fetch-Site same-origin on its own, behind a proxy that rewrites Host", async () => {
+    const ip = "203.0.113.182";
+    const res = await beacon(ip, {
+      "content-type": "application/json",
+      "sec-fetch-site": "same-origin",
+      origin: "https://console.public.example",
+    });
+    expect(res.status).toBe(202);
+    expect((await listEventsForIp(ip, 10)).map((e) => e.type)).toEqual(["auth.login.failure"]);
   });
 
   it("counts a same origin JSON beacon", async () => {

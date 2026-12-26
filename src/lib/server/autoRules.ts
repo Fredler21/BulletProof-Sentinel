@@ -1,3 +1,4 @@
+import type { Transaction } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import {
   activityData,
@@ -8,6 +9,7 @@ import {
 } from "@/lib/server/ipActivity";
 import { blockIp, getBlockedIp, type BlockIpInput } from "@/lib/server/blocklist";
 import { getDetectionSettings, isAutoBlockEnabled } from "@/lib/server/detectionSettings";
+import { failFastOnQuota } from "@/lib/server/quotaGuard";
 import type { DetectionSettings, SecurityEvent } from "@/lib/types";
 
 const HONEYPOT_THRESHOLD = 3; // 3 hits in 1h
@@ -96,8 +98,9 @@ export async function applyAutoRules(event: SecurityEvent): Promise<void> {
   }
 
   // Read, count and store in one transaction, so parallel events from one
-  // address all count. The block itself is written after the commit.
-  const block = await adminDb.runTransaction(async (tx) => {
+  // address all count. The block itself is written after the commit. A quota
+  // error ends the transaction at once rather than being retried for minutes.
+  const block = await adminDb.runTransaction(failFastOnQuota(async (tx: Transaction) => {
     const ref = activityRef(ip);
     const now = Date.now();
     const snap = await tx.get(ref);
@@ -105,6 +108,6 @@ export async function applyAutoRules(event: SecurityEvent): Promise<void> {
     const decision = countEvent(activity, event, ip, settings, now);
     tx.set(ref, activityData(activity, now));
     return decision;
-  });
+  }));
   if (block) await blockIp(block);
 }
