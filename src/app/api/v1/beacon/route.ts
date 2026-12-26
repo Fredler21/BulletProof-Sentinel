@@ -190,7 +190,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     eventId = event.id;
   } catch {
-    /* swallow — never break the trap */
+    /* swallow, never break the trap */
   }
 
   // bumpProjectHits is internally throttled.

@@ -4,7 +4,9 @@ import {
   environmentStatus,
   getIntegrationSettings,
 } from "@/lib/server/integrations";
+import { floodPerMinute, getDetectionSettings } from "@/lib/server/detectionSettings";
 import { requirePageRole } from "@/lib/server/pageGuards";
+import { DetectionsForm } from "@/app/dashboard/integrations/_components/DetectionsForm";
 import { IntegrationsForm } from "@/app/dashboard/integrations/_components/IntegrationsForm";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +14,11 @@ export const dynamic = "force-dynamic";
 export default async function IntegrationsPage(): Promise<React.ReactElement> {
   const role = await requirePageRole("viewer");
   if (!canManageIntegrations(role.role)) redirect("/dashboard/forbidden");
-  const [settings, environment] = await Promise.all([
+  const [settings, environment, detections, flood] = await Promise.all([
     getIntegrationSettings(),
     Promise.resolve(environmentStatus()),
+    getDetectionSettings(),
+    Promise.resolve(floodPerMinute()),
   ]);
 
   return (
@@ -45,6 +49,11 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
         <p className="text-xs text-sentinel-faint">
           These come from environment variables on the server and change with the next deploy.
         </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-sentinel-fg">Detections</h2>
+        <DetectionsForm initial={detections} floodPerMinute={flood} />
       </section>
 
       <section className="space-y-3">

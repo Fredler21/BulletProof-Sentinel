@@ -19,7 +19,7 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  // Blocking an IP is a defensive action — viewers are read-only.
+  // Blocking an IP is a defensive action, viewers are read-only.
   let user;
   try {
     ({ user } = await requireRoleWithUser("it-admin"));

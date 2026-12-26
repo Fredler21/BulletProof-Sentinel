@@ -62,7 +62,7 @@ export async function isIpBlocked(ip: string | null): Promise<boolean> {
     if (data.expiresAt != null && data.expiresAt <= Date.now()) {
       return false;
     }
-    // Throttled fire-and-forget hit counter — at most once per IP per 60s
+    // Throttled fire-and-forget hit counter, at most once per IP per 60s
     // to avoid one write per request from the same scanner.
     if (shouldDoAuxWrite(`blocklist:${ip}`, 60_000)) {
       void snap.ref

@@ -22,7 +22,7 @@ function sanitize(messages: unknown): ChatMessage[] {
       continue;
     }
     const r = (m as { role: string }).role;
-    // The server owns the system prompt — never let a client inject one.
+    // The server owns the system prompt, never let a client inject one.
     // Coerce anything other than assistant back to user.
     const role: ChatMessage["role"] = r === "assistant" ? "assistant" : "user";
     out.push({ role, content: (m as { content: string }).content.slice(0, MAX_LEN) });

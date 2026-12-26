@@ -42,7 +42,7 @@ export function getFirebaseDb(): Firestore {
   return cachedDb;
 }
 
-// Backwards-compatible Proxy exports — defer initialization until first
+// Backwards-compatible Proxy exports, defer initialization until first
 // property access so static prerender at build time does not crash when
 // env vars are unavailable.
 export const firebaseApp: FirebaseApp = new Proxy({} as FirebaseApp, {

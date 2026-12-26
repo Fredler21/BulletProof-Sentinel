@@ -20,7 +20,7 @@ export async function GET(): Promise<Response> {
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  // Acknowledging an alert is a triage action — viewers are read-only.
+  // Acknowledging an alert is a triage action, viewers are read-only.
   try {
     await requireRole("it-admin");
   } catch (err) {

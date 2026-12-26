@@ -68,7 +68,7 @@ export default async function BlocklistPage(): Promise<React.ReactElement> {
                   {canRespond ? (
                     <UnblockButton ip={b.ip} />
                   ) : (
-                    <span className="text-[11px] text-sentinel-muted">—</span>
+                    <span className="text-[11px] text-sentinel-muted">-</span>
                   )}
                 </td>
               </tr>

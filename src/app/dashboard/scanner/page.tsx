@@ -56,7 +56,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
                     {s.hostname}
                   </td>
                   <td className="px-5 py-2 font-mono text-xs">
-                    {s.statusCode ?? "—"}
+                    {s.statusCode ?? "-"}
                   </td>
                   <td className="px-5 py-2">
                     <SeverityBadge severity={s.severity} />
@@ -69,6 +69,7 @@ export default async function ScannerPage(): Promise<React.ReactElement> {
                   </td>
                   <td className="px-5 py-2 text-right">
                     <Link
+                      prefetch={false}
                       href={`/dashboard/scanner/${s.id}`}
                       className="text-xs text-sentinel-accent hover:underline"
                     >

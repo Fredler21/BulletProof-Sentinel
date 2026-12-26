@@ -9,7 +9,11 @@ export type SecurityEventType =
   | "honeypot.upload"
   | "scan.suspicious"
   | "tripwire.triggered"
+  | "flood.detected"
+  | "detection.flagged"
   | "system";
+
+export type AttackerFlag = "bruteForce" | "flood" | "scanner" | "tor" | "repeat" | "cloud";
 
 export interface SecurityEvent {
   id: string;
@@ -43,6 +47,7 @@ export interface AlertItem {
   createdAt: number;
   acknowledged: boolean;
   eventId: string | null;
+  ip?: string | null;
   status?: AlertStatus;
   assigneeUid?: string | null;
   assigneeName?: string | null;
@@ -134,7 +139,7 @@ export interface GeoInfo {
   cachedAt: number;
 }
 
-// ---------- Phase 3 — AI Copilot ----------
+// ---------- Phase 3: AI Copilot ----------
 
 export interface MitreMapping {
   tacticId: string; // e.g. "TA0001"
@@ -178,7 +183,7 @@ export interface IncidentReport {
   createdAt: number;
 }
 
-// ---------- Phase 4 — Autonomous Operations & Collaboration ----------
+// ---------- Phase 4: Autonomous Operations & Collaboration ----------
 
 export type BlockSource =
   | "manual"
@@ -208,7 +213,7 @@ export interface AlertNote {
   createdAt: number;
 }
 
-// ---------- Phase 5 — Enterprise Ecosystem ----------
+// ---------- Phase 5: Enterprise Ecosystem ----------
 
 export type UserRole =
   | "super-admin"
@@ -285,7 +290,7 @@ export interface ComplianceFrameworkSummary {
   scorePct: number;
 }
 
-// ---------- Phase 6 — Embeddable Honeypot API ----------
+// ---------- Phase 6: Embeddable Honeypot API ----------
 
 export interface HoneypotProject {
   id: string;
@@ -338,6 +343,16 @@ export interface IntegrationSettings {
   updatedBy: string | null;
 }
 
+export interface DetectionSettings {
+  bruteForceThreshold: number;
+  bruteForceWindowMin: number;
+  alertDedupeHours: number;
+  autoBlockEnabled: boolean | null;
+  autoBlockThreshold: number;
+  updatedAt: number;
+  updatedBy: string | null;
+}
+
 export interface RouteCount {
   route: string;
   count: number;
@@ -363,6 +378,7 @@ export interface IpDossier {
   blocked: BlockedIp | null;
   geo: GeoInfo | null;
   reverseDns: string[];
+  flags: AttackerFlag[];
 }
 
 /** Passive scan of a URL that is not saved anywhere. */

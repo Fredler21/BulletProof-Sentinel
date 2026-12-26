@@ -2,6 +2,7 @@ import Link from "next/link";
 import { investigateIp, normalizeIp } from "@/lib/server/investigate";
 import { currentUserCanRespond } from "@/lib/server/roles";
 import { requireSessionUser } from "@/lib/server/session";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { Icon } from "@/app/dashboard/_components/Icon";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
@@ -107,6 +108,15 @@ export default async function InvestigatePage({
             />
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="kv-label">Flags</span>
+            {dossier.flags.length > 0 ? (
+              <FlagChips flags={dossier.flags} max={6} />
+            ) : (
+              <span className="text-sm text-sentinel-muted">No flags</span>
+            )}
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="surface p-5">
               <h3 className="text-sm font-medium text-sentinel-fg">Where it comes from</h3>
@@ -207,7 +217,7 @@ export default async function InvestigatePage({
                         <SeverityBadge severity={e.severity} />
                       </td>
                       <td className="px-5 py-2 font-mono text-xs text-sentinel-body">{e.type}</td>
-                      <td className="px-5 py-2 font-mono text-xs text-sentinel-accent">{e.route ?? "—"}</td>
+                      <td className="px-5 py-2 font-mono text-xs text-sentinel-accent">{e.route ?? "-"}</td>
                       <td className="max-w-md truncate px-5 py-2 text-sentinel-body">{e.message}</td>
                     </tr>
                   ))}
@@ -233,7 +243,7 @@ export default async function InvestigatePage({
                       <SeverityBadge severity={a.severity} />
                       <span className="truncate text-sm text-sentinel-body">{a.title}</span>
                     </div>
-                    <Link href={`/dashboard/alerts/${a.id}`} className="text-xs text-sentinel-accent hover:underline">
+                    <Link prefetch={false} href={`/dashboard/alerts/${a.id}`} className="text-xs text-sentinel-accent hover:underline">
                       Open alert
                     </Link>
                   </li>

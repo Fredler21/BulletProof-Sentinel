@@ -56,7 +56,7 @@ function buildMarkdown(
   ).length;
   const creds = events.filter((e) => e.type === "honeypot.credentials").length;
 
-  let md = `# Honeypot Report — ${projectName}\n\n`;
+  let md = `# Honeypot Report: ${projectName}\n\n`;
   md += `_Generated ${now}_\n\n`;
   md += `- Domain: **${domain ?? "n/a"}**\n`;
   md += `- Total events: **${events.length}**\n`;
@@ -72,14 +72,14 @@ function buildMarkdown(
     const first = new Date(Math.min(...evs.map((e) => e.createdAt))).toISOString();
     const last = new Date(Math.max(...evs.map((e) => e.createdAt))).toISOString();
     const credCount = evs.filter((e) => e.type === "honeypot.credentials").length;
-    md += `| ${ip} | ${g?.country ?? "—"} | ${g?.org ?? "—"} | ${evs.length} | ${credCount} | ${first} | ${last} |\n`;
+    md += `| ${ip} | ${g?.country ?? "-"} | ${g?.org ?? "-"} | ${evs.length} | ${credCount} | ${first} | ${last} |\n`;
   }
 
   md += `\n## Events\n\n`;
   md += `| Time | Severity | Type | IP | Route | User Agent | Message |\n`;
   md += `| --- | --- | --- | --- | --- | --- | --- |\n`;
   for (const e of events) {
-    md += `| ${new Date(e.createdAt).toISOString()} | ${e.severity} | ${e.type} | ${e.ip ?? "—"} | ${e.route ?? "—"} | ${(e.userAgent ?? "—").replace(/\|/g, "\\|").slice(0, 120)} | ${e.message.replace(/\|/g, "\\|")} |\n`;
+    md += `| ${new Date(e.createdAt).toISOString()} | ${e.severity} | ${e.type} | ${e.ip ?? "-"} | ${e.route ?? "-"} | ${(e.userAgent ?? "-").replace(/\|/g, "\\|").slice(0, 120)} | ${e.message.replace(/\|/g, "\\|")} |\n`;
   }
 
   return md;

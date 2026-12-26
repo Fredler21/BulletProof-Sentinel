@@ -163,7 +163,7 @@ export default async function HoneypotDetailPage({
                     {formatRelative(r.lastSeen)}
                   </td>
                   <td className="px-5 py-3 max-w-[280px] truncate text-xs text-sentinel-muted">
-                    {r.lastUserAgent ?? "—"}
+                    {r.lastUserAgent ?? "-"}
                   </td>
                   <td className="px-5 py-3 text-right">
                     {r.ip === "unknown" ? (

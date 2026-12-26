@@ -66,7 +66,7 @@ export function BreakdownPanel({
               <li key={d.id} className="flex items-center gap-3 px-4 py-2">
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${hot ? "bg-sev-critical" : "bg-sev-healthy"}`} />
                 <span className="min-w-0 flex-1">
-                  <Link href={`/dashboard/honeypots/${d.id}`} className="block truncate text-[12px] text-sentinel-fg hover:text-sentinel-accent">
+                  <Link prefetch={false} href={`/dashboard/honeypots/${d.id}`} className="block truncate text-[12px] text-sentinel-fg hover:text-sentinel-accent">
                     {d.name}
                   </Link>
                   <span className="block truncate font-mono text-[10px] text-sentinel-faint">{d.path}</span>

@@ -124,8 +124,17 @@ export async function decoyCredentialPost(req: NextRequest, d: DecoyLogin): Prom
       }`,
       ip,
       userAgent,
+      // The trap path, like every other hit on this decoy: the honeypot detail
+      // page lists a trap's events by route, and the scanner rule counts one
+      // decoy as one path. The brute force title reads metadata.publicPath.
       route: d.trapPath,
-      metadata: { username, passwordLength: password.length, publicPath: d.publicPath, ...extra },
+      metadata: {
+        username,
+        passwordLength: password.length,
+        publicPath: d.publicPath,
+        trapPath: d.trapPath,
+        ...extra,
+      },
     });
   }
 

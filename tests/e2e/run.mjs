@@ -18,6 +18,9 @@ import { runVulnerableTargetChecks } from "./vulnerable-target.mjs";
 const require = createRequire(import.meta.url);
 const NEXT_BIN = require.resolve("next/dist/bin/next");
 const CRON_SECRET = "e2e-cron-secret";
+const INTERNAL_SECRET = "e2e-internal-secret";
+
+const DARK_RE = /<html[^>]*class="[^"]*\bdark\b/;
 
 const failures = [];
 let passed = 0;
@@ -71,6 +74,7 @@ async function main() {
       SENTINEL_FAKE_FIREBASE: "1",
       SENTINEL_ALLOWED_EMAILS: "alice@example.com,bob@example.com",
       CRON_SECRET,
+      INTERNAL_SECRET,
       NEXT_TELEMETRY_DISABLED: "1",
       // Lets the scanner reach the vulnerable mock site on 127.0.0.1 (fake
       // mode only, see urlSafety.ts) and turns on automatic blocking so the
@@ -119,19 +123,23 @@ async function main() {
       check("no X-Powered-By", home.headers.get("x-powered-by") === null);
       const csp = home.headers.get("content-security-policy") ?? "";
       check("CSP carries a nonce", csp.includes("'nonce-") && csp.includes("frame-ancestors 'none'"), csp.slice(0, 60));
+      check("CSP allows the map tiles and the map worker", csp.includes("https://tiles.openfreemap.org") && csp.includes("worker-src 'self' blob:"), csp.slice(0, 200));
       const login = await get("/login");
       check("login page renders", login.status === 200, String(login.status));
       const loginHtml = await login.text();
       const cssHref = /href="([^"]+.css)"/.exec(loginHtml)?.[1];
       const css = cssHref ? await (await get(cssHref)).text() : "";
-      check("app pages ship the Inter and JetBrains Mono webfonts", css.includes("Inter Variable") && css.includes("JetBrains Mono Variable"), cssHref ?? "no stylesheet");
+      const faceFor = (name) => new RegExp(`font-family:[ ]*["']?${name}`).test(css);
+      check("app pages self host Sora, Inter and JetBrains Mono through next/font", faceFor("Sora") && faceFor("Inter") && faceFor("JetBrains Mono") && css.includes("/_next/static/media/") && !css.includes("fonts.gstatic.com") && !css.includes("fonts.googleapis.com"), cssHref ?? "no stylesheet");
       const homeHtml = await home.text();
-      check("day shift (light) is the default: no dark class on <html>", !/<html[^>]*class="[^"]*\bdark\b/.test(homeHtml));
+      check("night shift is the default: dark class on <html>", DARK_RE.test(homeHtml));
       check("night shift switch is rendered", homeHtml.includes('role="switch"') && homeHtml.includes("Night shift"));
       const night = await get("/login", { headers: { cookie: "sentinel-theme=dark" } });
-      check("night shift cookie renders the dark theme on the server", /<html[^>]*class="[^"]*\bdark\b/.test(await night.text()));
+      check("night shift cookie renders the dark theme on the server", DARK_RE.test(await night.text()));
       const junk = await get("/login", { headers: { cookie: "sentinel-theme=purple" } });
-      check("unknown theme cookie falls back to day shift", !/<html[^>]*class="[^"]*\bdark\b/.test(await junk.text()));
+      check("unknown theme cookie falls back to night shift", DARK_RE.test(await junk.text()));
+      const day = await get("/login", { headers: { cookie: "sentinel-theme=light" } });
+      check("an explicit day shift cookie keeps day shift", !DARK_RE.test(await day.text()));
     }
 
     console.log("\nHoneypot decoys answer without Firestore");
@@ -408,6 +416,24 @@ async function main() {
       check("integrations page renders for an administrator", page.status === 200 && (await page.text()).includes("Alert webhook"), String(page.status));
       const off = await put({ webhookUrl: "https://example.com/hooks/sentinel", webhookEnabled: false, minSeverity: "high" }, A);
       check("integrations can be switched off again", off.status === 200 && (await json(off)).settings?.webhookEnabled === false, String(off.status));
+
+      const putDet = (body, headers) => fetch(base + "/api/detections", { method: "PUT", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const setBob = (role) => fetch(base + "/api/roles/u2", { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ role }) });
+      await setBob("viewer");
+      const detViewer = await get("/api/detections", { headers: B });
+      await setBob("it-admin");
+      check("detections settings are closed to a viewer", detViewer.status === 403, String(detViewer.status));
+      const detAdmin = await get("/api/detections", { headers: A });
+      const detBody = await json(detAdmin);
+      check("detections settings read for an administrator", detAdmin.status === 200 && detBody.settings?.bruteForceThreshold === 5, `${detAdmin.status} ${JSON.stringify(detBody).slice(0, 80)}`);
+      const detLow = await putDet({ bruteForceThreshold: 2 }, A);
+      check("detections reject a brute force threshold below 3", detLow.status === 400, String(detLow.status));
+      const detSave = await putDet({ bruteForceThreshold: 6, bruteForceWindowMin: 10, alertDedupeHours: 6, autoBlockEnabled: null, autoBlockThreshold: 8 }, A);
+      const detAfter = await json(await get("/api/detections", { headers: A }));
+      check("detections save and read back the new threshold", detSave.status === 200 && detAfter.settings?.bruteForceThreshold === 6, `${detSave.status} ${detAfter.settings?.bruteForceThreshold}`);
+      const reset = await putDet({ bruteForceThreshold: 5, bruteForceWindowMin: 10, alertDedupeHours: 6, autoBlockEnabled: null, autoBlockThreshold: 8 }, A);
+      const detReset = await json(await get("/api/detections", { headers: A }));
+      check("detections return to the defaults", reset.status === 200 && detReset.settings?.bruteForceThreshold === 5, `${reset.status} ${detReset.settings?.bruteForceThreshold}`);
     }
 
     console.log("\nQuick check");
@@ -440,6 +466,8 @@ async function main() {
       const since = await json(await get(`/api/live/feed?since=${newest}`, { headers: A }));
       const sinceItems = since.items ?? [];
       check("live feed since cursor returns only newer events", sinceItems.length >= 1 && sinceItems.every((it) => it.createdAt > newest) && sinceItems.some((it) => it.ip === "198.51.100.91"), JSON.stringify(sinceItems.map((i) => [i.ip, i.createdAt])).slice(0, 120));
+      // The Overview shares the five second snapshot, so let any copy cached by an earlier dashboard visit expire.
+      await new Promise((r) => setTimeout(r, 5_200));
       const stats = await json(await get("/api/live/stats", { headers: A }));
       const full = await json(await get("/api/live/feed?limit=200", { headers: A }));
       const hourAgo = (stats.serverTime ?? Date.now()) - 60 * 60_000;
@@ -456,6 +484,106 @@ async function main() {
       check("live stats count the spoofed address as a source", hourCounts.has("198.51.100.91") && stats.sourcesLastHour === hourCounts.size, `${stats.sourcesLastHour} vs ${hourCounts.size}`);
       const page = await get("/dashboard/live", { headers: A });
       check("live console page renders", page.status === 200 && (await page.text()).includes("Live console"), String(page.status));
+    }
+
+    console.log("\nBrute force flag");
+    {
+      const bfIp = "203.0.113.150";
+      let last;
+      for (let i = 0; i < 6; i++) {
+        last = await fetch(base + "/wp-login.php", {
+          method: "POST",
+          redirect: "manual",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": bfIp,
+            "user-agent": "e2e-brute-force",
+            referer: base + "/wp-login.php",
+          },
+          body: `log=admin&pwd=guess${i}`,
+        });
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      check("sixth attempt still answers like WordPress", last.status === 303, String(last.status));
+      const feed = await json(await get("/api/live/feed?limit=50", { headers: A }));
+      const feedItems = feed.items ?? [];
+      check("live feed carries the BRUTE FORCE flag", feedItems.some((it) => it.ip === bfIp && (it.flags ?? []).includes("bruteForce")));
+      check("a detection.flagged row appears in the stream", feedItems.some((it) => it.type === "detection.flagged" && it.ip === bfIp));
+      const alertList = (await json(await get("/api/alerts", { headers: A }))).alerts ?? [];
+      const brute = alertList.filter((a) => a.source === "detection" && a.ip === bfIp);
+      check("exactly one brute force alert", brute.length === 1 && /^Brute force against \/wp-login\.php from 203\.0\.113\.150 \(6 attempts in \d+ min\)$/.test(brute[0].title), JSON.stringify(brute.map((b) => b.title)));
+      check("no per attempt alert after the flag", alertList.filter((a) => a.source === "honeypot.credentials" && a.ip === bfIp).length === 4);
+      const dossier = await (await get(`/dashboard/investigate?ip=${bfIp}`, { headers: A })).text();
+      check("investigator shows the flag", dossier.includes("BRUTE FORCE"));
+      // The decoy page lists a trap's events by route, so the credential posts
+      // must be stored under the trap path to show up there.
+      const traps = (await json(await get("/api/honeypots", { headers: A }))).traps ?? [];
+      const wpTrap = traps.find((t) => t.path === "/honeypot/wp-login");
+      const trapPage = wpTrap ? await get(`/dashboard/honeypots/${wpTrap.id}`, { headers: A }) : null;
+      const trapHtml = trapPage ? (await trapPage.text()).replace(/<!-- -->/g, "") : "";
+      const bfRow = new RegExp(`${bfIp.replace(/[.]/g, "[.]")}<div[^>]*>tried: ([^<]*)</div></td><td[^>]*>[0-9]+</td><td[^>]*>([0-9]+)</td>`).exec(trapHtml);
+      check("the WordPress trap page shows the six credential attempts and the username tried", trapPage?.status === 200 && bfRow?.[2] === "6" && (bfRow?.[1] ?? "").split(", ").includes("admin"), bfRow ? bfRow[0].slice(0, 160) : `${trapPage?.status ?? "no trap"}, row missing`);
+    }
+
+    console.log("\nParallel brute force");
+    {
+      // Brute force tools post in parallel threads; the attempts must all
+      // count and still raise a single alert.
+      const parIp = "203.0.113.152";
+      const posts = await Promise.all(
+        Array.from({ length: 8 }, (_, i) =>
+          fetch(base + "/wp-login.php", {
+            method: "POST",
+            redirect: "manual",
+            headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": parIp, "user-agent": "e2e-parallel" },
+            body: `log=admin&pwd=parallel${i}`,
+          }),
+        ),
+      );
+      check("eight parallel attempts all answer like WordPress", posts.every((r) => r.status === 303), posts.map((r) => r.status).join(","));
+      const parAlerts = ((await json(await get("/api/alerts", { headers: A }))).alerts ?? []).filter((a) => a.source === "detection" && a.ip === parIp);
+      const parCount = Number(/^Brute force against \/wp-login\.php from 203\.0\.113\.152 \(([0-9]+) attempts in [0-9]+ min\)$/.exec(parAlerts[0]?.title ?? "")?.[1] ?? 0);
+      check("parallel attempts raise exactly one brute force alert counting at least the threshold", parAlerts.length === 1 && parCount >= 5, JSON.stringify(parAlerts.map((a) => a.title)));
+    }
+
+    console.log("\nSign in failure beacon");
+    {
+      // Any site can make a browser send a simple POST; only a same origin
+      // JSON beacon may count a failure against an address.
+      const beaconIp = "203.0.113.153";
+      const send = (headers, body) => fetch(base + "/api/auth/failure", { method: "POST", headers: { "x-forwarded-for": beaconIp, ...headers }, body });
+      const bare = await send({}, new TextEncoder().encode("{}"));
+      const plain = await send({ "content-type": "text/plain" }, "{}");
+      const crossSite = await send({ "content-type": "application/json", origin: "https://elsewhere.example" }, "{}");
+      check("the beacon refuses a body with no content type or text/plain", bare.status === 415 && plain.status === 415, `${bare.status} ${plain.status}`);
+      check("the beacon refuses JSON from another origin", crossSite.status === 403, String(crossSite.status));
+      const refusedEvents = ((await json(await get("/api/events", { headers: A }))).events ?? []).filter((e) => e.ip === beaconIp);
+      check("a refused beacon records nothing", refusedEvents.length === 0, JSON.stringify(refusedEvents.map((e) => e.type)));
+      const ok = await send({ "content-type": "application/json", origin: base }, "{}");
+      const counted = ((await json(await get("/api/events", { headers: A }))).events ?? []).filter((e) => e.ip === beaconIp);
+      check("the sign in page's own JSON beacon still counts a failure", ok.status === 202 && counted.length === 1 && counted[0].type === "auth.login.failure", `${ok.status} ${JSON.stringify(counted.map((e) => e.type))}`);
+    }
+
+    console.log("\nFlood detection");
+    {
+      const floodIp = "203.0.113.151";
+      for (let b = 0; b < 6; b++) {
+        await Promise.all(
+          Array.from({ length: 25 }, () => get("/.env", { headers: { "x-forwarded-for": floodIp, "user-agent": "e2e-flood" } })),
+        );
+      }
+      await new Promise((r) => setTimeout(r, 1_500));
+      const evs = (await json(await get("/api/events", { headers: A }))).events ?? [];
+      check("flood.detected event recorded", evs.some((e) => e.type === "flood.detected" && e.ip === floodIp));
+      const alerts2 = (await json(await get("/api/alerts", { headers: A }))).alerts ?? [];
+      const floodAlerts = alerts2.filter((a) => a.source === "detection" && a.ip === floodIp);
+      check("one flood alert", floodAlerts.length === 1 && floodAlerts[0].title.startsWith("HTTP flood on /.env:"), JSON.stringify(floodAlerts.map((f) => f.title)));
+      // The stats snapshot is cached for five seconds, so let any earlier copy expire.
+      await new Promise((r) => setTimeout(r, 5_200));
+      const stormStats = await json(await get("/api/live/stats", { headers: A }));
+      check("stats report the storm", stormStats.storm?.active === true && (stormStats.storm?.ips ?? []).some((f) => f.ip === floodIp), JSON.stringify(stormStats.storm).slice(0, 160));
+      const wrong = await post("/api/internal/flood", { ip: "203.0.113.9", count: 500, topPaths: ["/"] }, { "x-internal-secret": "nope" });
+      check("a wrong internal secret is refused", wrong.status === 401, String(wrong.status));
     }
 
     console.log("\nSign-out revocation");

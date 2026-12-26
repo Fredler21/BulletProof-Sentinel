@@ -33,7 +33,7 @@ export default async function RolesPage(): Promise<React.ReactElement> {
             {roles.map((r) => (
               <tr key={r.uid}>
                 <td className="px-4 py-2 text-sentinel-fg">
-                  {r.email ?? <span className="text-sentinel-muted">—</span>}
+                  {r.email ?? <span className="text-sentinel-muted">-</span>}
                 </td>
                 <td className="px-4 py-2 font-mono text-[11px] text-sentinel-muted">
                   {r.uid}

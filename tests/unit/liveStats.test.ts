@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLiveStats,
+  mapSources,
+  perHourBuckets,
   perMinuteBuckets,
+  stormCondition,
   threatLevel,
   topCountries,
   topSources,
@@ -30,6 +33,13 @@ function geo(ip: string, countryCode: string, country: string): [string, GeoInfo
   return [
     ip,
     { ip, country, countryCode, region: null, city: null, org: null, asn: null, lat: null, lon: null, cachedAt: NOW },
+  ];
+}
+
+function geo2(ip: string, lat: number, lon: number): [string, GeoInfo] {
+  return [
+    ip,
+    { ip, country: "United States", countryCode: "US", region: null, city: "New York", org: "Example", asn: null, lat, lon, cachedAt: NOW },
   ];
 }
 
@@ -87,7 +97,7 @@ describe("topSources and topCountries", () => {
   ];
 
   it("ranks sources by count and keeps the worst severity", () => {
-    const s = topSources(events, g);
+    const s = topSources(events, g, new Map());
     expect(s[0]).toMatchObject({ ip: "198.51.100.1", count: 2, worst: "high", countryCode: "DE" });
     expect(s[1]).toMatchObject({ ip: "203.0.113.9", count: 1, worst: "critical" });
     expect(s).toHaveLength(2);
@@ -116,6 +126,11 @@ describe("buildLiveStats", () => {
       blocked: [],
       traps: [{ id: "t1", name: "Fake Admin Portal", path: "/honeypot/admin", kind: "fake-admin", description: "", createdAt: NOW, hits: 4, lastHitAt: NOW - MIN }],
       geo: new Map(),
+      flags: new Map(),
+      lastMinuteCount: 0,
+      hourCount: 0,
+      floodFlags: [],
+      bruteForceFlags24h: 0,
     });
     expect(stats.eventsLastHour).toBe(2);
     expect(stats.eventsLast24h).toBe(3);
@@ -124,9 +139,48 @@ describe("buildLiveStats", () => {
     expect(stats.highOrCritical1h).toBe(1);
     expect(stats.openAlerts).toBe(1);
     expect(stats.decoysArmed).toBe(1);
+    expect(stats.honeypotHits).toBe(4);
     expect(stats.topDecoys[0]).toMatchObject({ name: "Fake Admin Portal", hits: 4 });
     expect(stats.perMinute.reduce((a, c) => a + c, 0)).toBe(2);
     expect(stats.threat.level).toBe("elevated");
     expect(stats.lastEventAt).toBe(NOW - MIN);
+  });
+});
+
+describe("perHourBuckets", () => {
+  it("has 24 buckets with the current hour last", () => {
+    const b = perHourBuckets([ev({ createdAt: NOW - 10_000 }), ev({ createdAt: NOW - 23 * 60 * MIN - 5_000 }), ev({ createdAt: NOW - 25 * 60 * MIN })], NOW);
+    expect(b).toHaveLength(24);
+    expect(b[23]).toBe(1);
+    expect(b[0]).toBe(1);
+    expect(b.reduce((a, c) => a + c, 0)).toBe(2);
+  });
+});
+
+describe("mapSources", () => {
+  it("returns one bubble per located address, biggest first, capped at the limit", () => {
+    const geo = new Map([geo2("198.51.100.1", 40.7, -74), geo2("198.51.100.2", 48.8, 2.3)]);
+    const events = [ev({ ip: "198.51.100.1", createdAt: NOW - 1 }), ev({ ip: "198.51.100.1", createdAt: NOW - 2, severity: "critical" }), ev({ ip: "198.51.100.2", createdAt: NOW - 3 }), ev({ ip: "203.0.113.9", createdAt: NOW - 4 })];
+    const out = mapSources(events, geo, new Map([["198.51.100.1", ["bruteForce"]]]), 80);
+    expect(out.map((s) => s.ip)).toEqual(["198.51.100.1", "198.51.100.2"]);
+    expect(out[0]).toMatchObject({ count: 2, worst: "critical", lat: 40.7, lon: -74, flags: ["bruteForce"] });
+    expect(mapSources(events, geo, new Map(), 1)).toHaveLength(1);
+  });
+  it("falls back to the country centroid when the lookup has no coordinates", () => {
+    const g: GeoInfo = { ip: "198.51.100.3", country: "Germany", countryCode: "DE", region: null, city: null, org: null, asn: null, lat: null, lon: null, cachedAt: NOW };
+    const out = mapSources([ev({ ip: "198.51.100.3", createdAt: NOW - 1 })], new Map([["198.51.100.3", g]]), new Map(), 80);
+    expect(out[0]).toMatchObject({ lat: 51, lon: 10 });
+  });
+});
+
+describe("stormCondition", () => {
+  it("is true while a flood flag is under ten minutes old", () => {
+    expect(stormCondition({ lastMinute: 0, lastHour: 0, newestFloodFlagAt: NOW - 9 * MIN, now: NOW })).toBe(true);
+    expect(stormCondition({ lastMinute: 0, lastHour: 0, newestFloodFlagAt: NOW - 11 * MIN, now: NOW })).toBe(false);
+  });
+  it("is true when the current minute is five times the hourly average with at least 30 events", () => {
+    expect(stormCondition({ lastMinute: 30, lastHour: 300, newestFloodFlagAt: null, now: NOW })).toBe(true);
+    expect(stormCondition({ lastMinute: 29, lastHour: 60, newestFloodFlagAt: null, now: NOW })).toBe(false);
+    expect(stormCondition({ lastMinute: 50, lastHour: 3000, newestFloodFlagAt: null, now: NOW })).toBe(false);
   });
 });

@@ -146,7 +146,7 @@ export function environmentStatus(): EnvironmentStatus[] {
       key: "autoblock",
       label: "Auto block",
       on: (process.env.AUTO_BLOCK_ENABLED ?? "").toLowerCase() === "true",
-      detail: "Blocks repeat offenders automatically when on",
+      detail: "Saved setting wins over AUTO_BLOCK_ENABLED when set",
     },
     {
       key: "envWebhook",

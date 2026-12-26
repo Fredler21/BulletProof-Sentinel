@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import type { LiveSource } from "@/lib/liveTypes";
 import { flagFromCountryCode, SEV_BG } from "./format";
 
@@ -80,6 +81,7 @@ export function SourcesPanel({ sources }: { sources: LiveSource[] }): React.Reac
                   <div className="flex items-center gap-2">
                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SEV_BG[s.worst]}`} aria-label={`worst severity ${s.worst}`} />
                     <Link
+                      prefetch={false}
                       href={`/dashboard/investigate?ip=${encodeURIComponent(s.ip)}`}
                       className="truncate font-mono text-[12px] text-sentinel-fg hover:text-sentinel-accent"
                     >
@@ -90,6 +92,11 @@ export function SourcesPanel({ sources }: { sources: LiveSource[] }): React.Reac
                       {s.count}
                     </span>
                   </div>
+                  {s.flags.length > 0 && (
+                    <div className="mt-1.5">
+                      <FlagChips flags={s.flags} />
+                    </div>
+                  )}
                   <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-sentinel-border">
                     <div
                       className="h-full rounded-full bg-sentinel-accent"

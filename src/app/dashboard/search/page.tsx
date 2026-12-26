@@ -74,6 +74,7 @@ export default async function SearchPage({
             {matchedAlerts.map((a) => (
               <li key={a.id}>
                 <Link
+                  prefetch={false}
                   href={`/dashboard/alerts/${a.id}`}
                   className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sentinel-panelHover/60 md:px-5"
                 >
@@ -129,6 +130,7 @@ export default async function SearchPage({
                       <td className="font-mono text-[12px]">
                         {e.ip ? (
                           <Link
+                            prefetch={false}
                             href={`/dashboard/investigate?ip=${encodeURIComponent(e.ip)}`}
                             className="text-sentinel-accent hover:underline"
                           >

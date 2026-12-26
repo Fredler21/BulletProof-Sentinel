@@ -1,11 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 export function BlocklistActions(): React.ReactElement {
   const router = useRouter();
-  const [ip, setIp] = useState<string>("");
+  const searchParams = useSearchParams();
+  const ipParam = searchParams.get("ip");
+  const [ip, setIp] = useState<string>(ipParam ?? "");
+  // The palette's Block command can land here again with a new address while
+  // the page stays mounted, so follow the query string, not only the first one.
+  useEffect(() => {
+    if (ipParam !== null) setIp(ipParam);
+  }, [ipParam]);
   const [reason, setReason] = useState<string>("");
   const [ttlHours, setTtlHours] = useState<string>("24");
   const [busy, setBusy] = useState<boolean>(false);

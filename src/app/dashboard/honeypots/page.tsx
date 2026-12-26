@@ -55,6 +55,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
                 const hot = Boolean(t.lastHitAt && now - t.lastHitAt < DAY_MS);
                 return (
                   <Link
+                    prefetch={false}
                     key={t.id}
                     href={`/dashboard/honeypots/${t.id}`}
                     className="surface-hover group relative flex gap-3 surface p-4"
@@ -132,6 +133,7 @@ export default async function HoneypotsPage(): Promise<React.ReactElement> {
                 const hot = Boolean(p.lastHitAt && now - p.lastHitAt < DAY_MS);
                 return (
                   <Link
+                    prefetch={false}
                     key={p.id}
                     href={`/dashboard/projects/${p.id}`}
                     className="surface-hover group relative flex gap-3 surface p-4"

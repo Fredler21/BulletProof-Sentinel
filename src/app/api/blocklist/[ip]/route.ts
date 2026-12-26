@@ -8,7 +8,7 @@ export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ ip: string }> },
 ): Promise<Response> {
-  // Unblocking an IP is a defensive action — viewers are read-only.
+  // Unblocking an IP is a defensive action, viewers are read-only.
   try {
     await requireRole("it-admin");
   } catch (err) {

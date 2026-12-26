@@ -17,7 +17,7 @@ function maxSeverity(a: ThreatSeverity, b: ThreatSeverity): ThreatSeverity {
   return SEV_RANK[a] >= SEV_RANK[b] ? a : b;
 }
 
-const WINDOW_MS = 30 * 60_000; // 30 minutes — gap that closes an incident
+const WINDOW_MS = 30 * 60_000; // 30 minutes, gap that closes an incident
 
 interface Bucket {
   key: string;

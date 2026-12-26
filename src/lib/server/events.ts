@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
 import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
+import { createAlert } from "@/lib/server/alertStore";
 import { applyAutoRules } from "@/lib/server/autoRules";
 import { cached, invalidatePrefix } from "@/lib/server/cache";
+import { applyDetections, type DetectionOutcome } from "@/lib/server/detections";
 import { getOrdered } from "@/lib/server/firestoreQuery";
 import { notifyAlert } from "@/lib/server/notify";
 import {
@@ -29,6 +31,20 @@ export interface RecordEventInput {
   route?: string | null;
   metadata?: Record<string, string | number | boolean | null>;
   ownerUid?: string | null;
+}
+
+let warnedDetection = 0;
+function warnDetectionFailed(err: unknown): void {
+  // A detection bug must leave a trace, but at most once a minute, like the
+  // outage warning below.
+  const now = Date.now();
+  if (now - warnedDetection < 60_000) return;
+  warnedDetection = now;
+  // eslint-disable-next-line no-console
+  console.error(
+    "[recordSecurityEvent] attacker detection failed; the event was still recorded:",
+    err instanceof Error ? err.message : err,
+  );
 }
 
 let warnedUnavailable = 0;
@@ -92,7 +108,7 @@ export async function recordSecurityEvent(
       markQuotaExceeded();
       // eslint-disable-next-line no-console
       console.warn(
-        "[quota] Firestore write skipped — RESOURCE_EXHAUSTED. Backing off.",
+        "[quota] Firestore write skipped, RESOURCE_EXHAUSTED. Backing off.",
       );
       return event;
     }
@@ -100,7 +116,21 @@ export async function recordSecurityEvent(
     return event;
   }
 
-  if (input.severity === "high" || input.severity === "critical") {
+  // Best effort: attacker flags. An IP that already carries a brute force or
+  // flood alert gets that alert updated instead of one alert per attempt.
+  let outcome: DetectionOutcome = { activity: null, suppressEventAlert: false, raised: [] };
+  try {
+    outcome = await applyDetections(event);
+  } catch (err) {
+    // Never block event recording.
+    if (isQuotaError(err)) markQuotaExceeded();
+    else warnDetectionFailed(err);
+  }
+
+  if (
+    !outcome.suppressEventAlert &&
+    (input.severity === "high" || input.severity === "critical")
+  ) {
     try {
       const alert = await createAlertFromEvent(event);
       await notifyAlert(alert, event);
@@ -123,7 +153,7 @@ export async function recordSecurityEvent(
 }
 
 export async function listRecentEvents(limit = 50): Promise<SecurityEvent[]> {
-  // Cache 20s — dashboard pages re-render frequently and this absorbs reloads.
+  // Cache 20s, dashboard pages re-render frequently and this absorbs reloads.
   return cached(`events:recent:${limit}`, 20_000, async () => {
     const snap = await adminDb
       .collection(EVENTS)
@@ -167,23 +197,19 @@ export async function listEventsForProject(
 }
 
 async function createAlertFromEvent(event: SecurityEvent): Promise<AlertItem> {
-  const doc = adminDb.collection(ALERTS).doc();
-  const alert: AlertItem = {
-    id: doc.id,
+  return createAlert({
     title: event.message,
     severity: event.severity,
     source: event.type,
     createdAt: event.createdAt,
     acknowledged: false,
     eventId: event.id,
+    ip: event.ip,
     status: "open",
     assigneeUid: null,
     assigneeName: null,
     notesCount: 0,
-  };
-  await doc.set(alert);
-  invalidatePrefix("alerts:");
-  return alert;
+  });
 }
 
 export async function listRecentAlerts(limit = 25): Promise<AlertItem[]> {

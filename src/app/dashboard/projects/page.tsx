@@ -60,6 +60,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
                     <div>
                       <h3 className="text-base font-semibold text-sentinel-fg">
                         <Link
+                          prefetch={false}
                           href={`/dashboard/projects/${p.id}`}
                           className="hover:text-sentinel-accent"
                         >
@@ -86,6 +87,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
                     </div>
                     <div className="flex items-center gap-3">
                       <Link
+                        prefetch={false}
                         href={`/dashboard/projects/${p.id}`}
                         className="rounded border border-sentinel-accent/40 px-3 py-1 text-xs text-sentinel-accent hover:bg-sentinel-accent/10"
                       >
@@ -114,7 +116,7 @@ export default async function ProjectsPage(): Promise<React.ReactElement> {
 
                   <div className="mt-5 space-y-4">
                     <Snippet
-                      title="Hosted decoy URL (no API key — easiest)"
+                      title="Hosted decoy URL (no API key, easiest)"
                       desc={
                         <>
                           Rewrite paths like <code>/wp-admin</code> or{" "}

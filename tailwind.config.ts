@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 /**
  * Design tokens for the Sentinel console. Two shifts share one set of class
- * names: Day shift (light, default) and Night shift (dark). The values live
+ * names: Night shift (dark, default) and Day shift (light). The values live
  * as CSS variables in globals.css; `.dark` on <html> swaps them. `sev` is
  * the severity scale. The Live console keeps the night palette in both
  * shifts and uses the same tokens.
@@ -45,14 +45,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["Inter Variable", "Inter", "system-ui", "sans-serif"],
-        mono: [
-          "JetBrains Mono Variable",
-          "JetBrains Mono",
-          "ui-monospace",
-          "SFMono-Regular",
-          "monospace",
-        ],
+        sans: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        display: ["var(--font-sora)", "Sora", "system-ui", "sans-serif"],
+        mono: ["var(--font-jetbrains)", "JetBrains Mono", "ui-monospace", "monospace"],
       },
       fontSize: {
         "headline-lg": ["28px", { lineHeight: "36px", letterSpacing: "-0.02em", fontWeight: "600" }],
@@ -64,21 +59,26 @@ const config: Config = {
         "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "500" }],
         "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "600" }],
       },
+      screens: {
+        // Short windows: the icon rail tightens its rhythm so a super admin's
+        // seventeen items fit a 900px tall window without scrolling.
+        short: { raw: "(max-height: 920px)" },
+      },
       maxWidth: {
         console: "1440px",
       },
       borderRadius: {
-        DEFAULT: "6px",
-        sm: "4px",
-        md: "8px",
-        lg: "10px",
+        DEFAULT: "10px",
+        sm: "6px",
+        md: "10px",
+        lg: "12px",
         xl: "12px",
         "2xl": "16px",
       },
       boxShadow: {
-        // Cards float: a soft two-layer shadow plus a 1px border.
-        card: "0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.08)",
-        "card-hover": "0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.08)",
+        // Cards are flat: a 1px border carries the edge. Only sheets and menus lift.
+        card: "none",
+        "card-hover": "none",
         raised: "0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08)",
       },
       keyframes: {

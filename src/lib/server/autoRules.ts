@@ -1,105 +1,55 @@
+import type { Transaction } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
-import { blockIp, getBlockedIp } from "@/lib/server/blocklist";
-import type { SecurityEvent } from "@/lib/types";
+import {
+  activityData,
+  activityFrom,
+  activityRef,
+  isLoopback,
+  type IpActivityDoc,
+} from "@/lib/server/ipActivity";
+import { blockIp, getBlockedIp, type BlockIpInput } from "@/lib/server/blocklist";
+import { getDetectionSettings, isAutoBlockEnabled } from "@/lib/server/detectionSettings";
+import { failFastOnQuota } from "@/lib/server/quotaGuard";
+import type { DetectionSettings, SecurityEvent } from "@/lib/types";
 
-const ACTIVITY = "ip_activity";
 const HONEYPOT_THRESHOLD = 3; // 3 hits in 1h
 const HONEYPOT_WINDOW_MS = 60 * 60 * 1000;
 const HONEYPOT_BLOCK_HOURS = 24;
 
-const AUTH_FAIL_THRESHOLD = 8; // 8 failures in 15 minutes
 const AUTH_FAIL_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_FAIL_BLOCK_HOURS = 6;
 
-interface IpActivity {
-  ip: string;
-  honeypotCount: number;
-  honeypotWindowStart: number;
-  authFailCount: number;
-  authFailWindowStart: number;
-  lastUpdated: number;
-}
+/** The only event types the counters below move on. */
+const COUNTED = new Set(["honeypot.trigger", "honeypot.upload", "auth.login.failure"]);
 
-function isLoopback(ip: string): boolean {
-  const v = ip.toLowerCase();
-  return (
-    v.startsWith("127.") ||
-    v === "::1" ||
-    v.startsWith("::ffff:127.") ||
-    v === "::"
-  );
-}
-
-function sanitizeIpId(ip: string): string {
-  return ip.replace(/[^a-zA-Z0-9]/g, "_");
-}
-
-async function loadActivity(ip: string): Promise<IpActivity> {
-  const ref = adminDb.collection(ACTIVITY).doc(sanitizeIpId(ip));
-  const snap = await ref.get();
-  const now = Date.now();
-  const data = snap.data() as IpActivity | undefined;
-  return (
-    data ?? {
-      ip,
-      honeypotCount: 0,
-      honeypotWindowStart: now,
-      authFailCount: 0,
-      authFailWindowStart: now,
-      lastUpdated: now,
-    }
-  );
-}
-
-async function saveActivity(activity: IpActivity): Promise<void> {
-  await adminDb
-    .collection(ACTIVITY)
-    .doc(sanitizeIpId(activity.ip))
-    .set({ ...activity, lastUpdated: Date.now() });
-}
-
-export async function applyAutoRules(event: SecurityEvent): Promise<void> {
-  if (!event.ip) return;
-  // A loopback address means the real client IP is unknown (no proxy header
-  // trusted). Blocking it would block everyone, so never do it automatically.
-  if (isLoopback(event.ip)) return;
-  // Beacons may carry an IP chosen by the caller (metadata.ipSource =
-  // "reported"). Never let that value drive an automatic block.
-  if (event.metadata?.ipSource === "reported") return;
-  // Auto-blocking is OFF by default. Set AUTO_BLOCK_ENABLED=true to re-enable.
-  // When disabled we skip ALL Firestore reads/writes here to protect quota —
-  // the dashboard already shows attacker behaviour from the events themselves.
-  const autoBlockEnabled =
-    (process.env.AUTO_BLOCK_ENABLED ?? "").toLowerCase() === "true";
-  if (!autoBlockEnabled) return;
-
-  // Already blocked? skip.
-  const existing = await getBlockedIp(event.ip);
-  if (existing && (existing.expiresAt == null || existing.expiresAt > Date.now())) {
-    return;
-  }
-
-  const activity = await loadActivity(event.ip);
-  const now = Date.now();
-  let mutated = false;
-
+/**
+ * Moves the counters for one event and returns the block to place, if any.
+ * Pure: the caller stores the document and places the block.
+ */
+function countEvent(
+  activity: IpActivityDoc,
+  event: SecurityEvent,
+  ip: string,
+  settings: DetectionSettings,
+  now: number,
+): BlockIpInput | null {
   if (event.type === "honeypot.trigger" || event.type === "honeypot.upload") {
     if (now - activity.honeypotWindowStart > HONEYPOT_WINDOW_MS) {
       activity.honeypotWindowStart = now;
       activity.honeypotCount = 0;
     }
     activity.honeypotCount += 1;
-    mutated = true;
-    if (autoBlockEnabled && activity.honeypotCount >= HONEYPOT_THRESHOLD) {
-      await blockIp({
-        ip: event.ip,
+    if (activity.honeypotCount >= HONEYPOT_THRESHOLD) {
+      const block: BlockIpInput = {
+        ip,
         reason: `Auto-block: ${activity.honeypotCount} honeypot triggers in ${HONEYPOT_WINDOW_MS / 60000}m.`,
         source: "auto.honeypot.flood",
         createdByUid: null,
         ttlHours: HONEYPOT_BLOCK_HOURS,
-      });
+      };
       activity.honeypotCount = 0;
       activity.honeypotWindowStart = now;
+      return block;
     }
   }
 
@@ -109,19 +59,55 @@ export async function applyAutoRules(event: SecurityEvent): Promise<void> {
       activity.authFailCount = 0;
     }
     activity.authFailCount += 1;
-    mutated = true;
-    if (autoBlockEnabled && activity.authFailCount >= AUTH_FAIL_THRESHOLD) {
-      await blockIp({
-        ip: event.ip,
+    if (activity.authFailCount >= settings.autoBlockThreshold) {
+      const block: BlockIpInput = {
+        ip,
         reason: `Auto-block: ${activity.authFailCount} failed logins in ${AUTH_FAIL_WINDOW_MS / 60000}m.`,
         source: "auto.auth.bruteforce",
         createdByUid: null,
         ttlHours: AUTH_FAIL_BLOCK_HOURS,
-      });
+      };
       activity.authFailCount = 0;
       activity.authFailWindowStart = now;
+      return block;
     }
   }
+  return null;
+}
 
-  if (mutated) await saveActivity(activity);
+export async function applyAutoRules(event: SecurityEvent): Promise<void> {
+  const ip = event.ip;
+  if (!ip) return;
+  // A loopback address means the real client IP is unknown (no proxy header
+  // trusted). Blocking it would block everyone, so never do it automatically.
+  if (isLoopback(ip)) return;
+  // Beacons may carry an IP chosen by the caller (metadata.ipSource =
+  // "reported"). Never let that value drive an automatic block.
+  if (event.metadata?.ipSource === "reported") return;
+  // Auto-blocking defers to the saved setting, then to AUTO_BLOCK_ENABLED.
+  // When disabled only the cached settings read happens here, to protect
+  // quota; the dashboard already shows attacker behaviour from the events.
+  const settings = await getDetectionSettings();
+  if (!isAutoBlockEnabled(settings)) return;
+  if (!COUNTED.has(event.type)) return;
+
+  // Already blocked? skip.
+  const existing = await getBlockedIp(ip);
+  if (existing && (existing.expiresAt == null || existing.expiresAt > Date.now())) {
+    return;
+  }
+
+  // Read, count and store in one transaction, so parallel events from one
+  // address all count. The block itself is written after the commit. A quota
+  // error ends the transaction at once rather than being retried for minutes.
+  const block = await adminDb.runTransaction(failFastOnQuota(async (tx: Transaction) => {
+    const ref = activityRef(ip);
+    const now = Date.now();
+    const snap = await tx.get(ref);
+    const activity = activityFrom(ip, snap.data() as Partial<IpActivityDoc> | undefined, now);
+    const decision = countEvent(activity, event, ip, settings, now);
+    tx.set(ref, activityData(activity, now));
+    return decision;
+  }));
+  if (block) await blockIp(block);
 }

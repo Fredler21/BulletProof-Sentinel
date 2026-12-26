@@ -106,12 +106,16 @@ function Tile({
   );
 }
 
+/**
+ * The key numbers under the map below lg, where the map overlay is hidden; so
+ * they include the overlay's brute force and flood counts.
+ */
 export function StatTiles({ stats }: { stats: LiveStatsPayload | null }): React.ReactElement {
   const s = stats;
   const perMinute = s?.perMinute ?? new Array<number>(60).fill(0);
   const sourcesSpark = perMinute; // same window, shown for rhythm
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <Tile label="Events, last hour" value={s?.eventsLastHour ?? 0} caption="minute by minute" spark={perMinute} />
       <Tile label="Sources, last hour" value={s?.sourcesLastHour ?? 0} caption="distinct addresses" spark={sourcesSpark} tone="accent" />
       <Tile
@@ -119,6 +123,18 @@ export function StatTiles({ stats }: { stats: LiveStatsPayload | null }): React.
         value={s?.credentialAttempts24h ?? 0}
         caption="last 24 hours"
         tone={(s?.credentialAttempts24h ?? 0) > 0 ? "danger" : "default"}
+      />
+      <Tile
+        label="Brute force flags"
+        value={s?.bruteForceFlags24h ?? 0}
+        caption="last 24 hours"
+        tone={(s?.bruteForceFlags24h ?? 0) > 0 ? "danger" : "default"}
+      />
+      <Tile
+        label="Flood alerts"
+        value={s?.floodAlerts24h ?? 0}
+        caption="last 24 hours"
+        tone={(s?.floodAlerts24h ?? 0) > 0 ? "warn" : "default"}
       />
       <Tile label="Open alerts" value={s?.openAlerts ?? 0} caption="waiting for a decision" tone={(s?.openAlerts ?? 0) > 0 ? "warn" : "default"} />
       <Tile label="Blocked addresses" value={s?.blockedIps ?? 0} caption="manual and automatic" />

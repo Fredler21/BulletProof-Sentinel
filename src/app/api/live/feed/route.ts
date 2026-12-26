@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getSessionUser } from "@/lib/server/session";
 import { getGeoForIps } from "@/lib/server/geoip";
+import { getFlagsForIps, noteCloudAfterResponse } from "@/lib/server/flags";
 import { cached } from "@/lib/server/cache";
+import { coordsFor } from "@/lib/server/liveStats";
 import type { LiveFeedItem } from "@/lib/liveTypes";
-import type { GeoInfo, SecurityEvent } from "@/lib/types";
+import type { SecurityEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,34 +17,11 @@ const DEFAULT_LIMIT = 120;
 const MAX_LIMIT = 200;
 const SINCE_LIMIT = 100;
 
-// Country centroid fallback for the rare address whose geo lookup carried no
-// coordinates. The real lat/lon from the geo provider is preferred.
-const COUNTRY_CENTROIDS: Record<string, [number, number]> = {
-  US: [38, -97], CA: [56, -106], MX: [23, -102], BR: [-10, -55], AR: [-34, -64],
-  GB: [54, -2], IE: [53, -8], FR: [46, 2], DE: [51, 10], ES: [40, -4], IT: [42, 12],
-  NL: [52, 5], SE: [60, 18], NO: [62, 10], FI: [64, 26], PL: [52, 19], UA: [49, 32],
-  RU: [60, 100], TR: [39, 35], EG: [27, 30], ZA: [-30, 25], NG: [10, 8], KE: [-1, 38],
-  IN: [22, 78], CN: [35, 105], JP: [36, 138], KR: [37, 127], SG: [1, 103], MY: [4, 102],
-  ID: [-2, 118], TH: [15, 100], VN: [16, 108], PH: [13, 122], AU: [-25, 134], NZ: [-41, 174],
-  SA: [24, 45], AE: [24, 54], IL: [31, 35], IR: [32, 53], PK: [30, 70],
-};
-
-function coordsFor(geo: GeoInfo | undefined): { lat: number; lon: number } | null {
-  if (!geo) return null;
-  if (typeof geo.lat === "number" && typeof geo.lon === "number") {
-    return { lat: geo.lat, lon: geo.lon };
-  }
-  const code = geo.countryCode?.toUpperCase();
-  if (code && COUNTRY_CENTROIDS[code]) {
-    const [lat, lon] = COUNTRY_CENTROIDS[code];
-    return { lat, lon };
-  }
-  return null;
-}
-
 async function toItems(events: SecurityEvent[]): Promise<LiveFeedItem[]> {
   const ips = events.map((e) => e.ip).filter((ip): ip is string => !!ip);
   const geoMap = await getGeoForIps(ips);
+  const flags = await getFlagsForIps(ips);
+  noteCloudAfterResponse(geoMap);
   return events.map((e) => {
     const geo = e.ip ? geoMap.get(e.ip) : undefined;
     const meta = e.metadata ?? {};
@@ -69,6 +48,7 @@ async function toItems(events: SecurityEvent[]): Promise<LiveFeedItem[]> {
           }
         : null,
       coords: coordsFor(geo),
+      flags: e.ip ? (flags.get(e.ip) ?? []) : [],
     };
   });
 }

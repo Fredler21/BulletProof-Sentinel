@@ -83,3 +83,33 @@ export function firebaseErrorMessage(err: unknown, fallback: string): string {
       return err instanceof Error && err.message && !code ? err.message : fallback;
   }
 }
+
+const PASSWORD_FAILURE_CODES = [
+  "auth/invalid-credential",
+  "auth/wrong-password",
+  "auth/user-not-found",
+  "auth/too-many-requests",
+];
+
+/** True when Firebase rejected the email or password itself. */
+export function isPasswordFailure(err: unknown): boolean {
+  const code =
+    typeof err === "object" && err && "code" in err
+      ? String((err as { code: unknown }).code)
+      : "";
+  return PASSWORD_FAILURE_CODES.includes(code);
+}
+
+/** Tells the server a sign in failed so it counts toward brute force. Never throws. */
+export async function reportSignInFailure(): Promise<void> {
+  try {
+    await fetch("/api/auth/failure", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      keepalive: true,
+    });
+  } catch {
+    // Reporting is best effort.
+  }
+}

@@ -3,7 +3,8 @@
  * the end-to-end harness (SENTINEL_FAKE_FIREBASE=1). It is never enabled on
  * Vercel (see admin.ts). Supports the subset of the API this app uses:
  * collection/doc get/set/update/delete, where with ==, !=, >, >=, <, <= on dotted paths,
- * orderBy, limit, batches, FieldValue.increment, session cookies and token
+ * orderBy, limit, batches, transactions, set with merge (nested maps merge
+ * like Firestore), FieldValue.increment, session cookies and token
  * verification.
  *
  * Fake ID tokens look like  fake:<uid>:<email>:<display name>
@@ -72,6 +73,26 @@ function applyValues(target: Data, patch: Data): Data {
   return out;
 }
 
+function isPlainObject(v: unknown): v is Data {
+  return !!v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype;
+}
+
+/** set(data, { merge: true }): a nested map merges field by field, as in Firestore. */
+function mergeValues(target: Data, patch: Data): Data {
+  const out = applyValues(target, patch);
+  for (const [k, v] of Object.entries(patch)) {
+    if (isPlainObject(v) && isPlainObject(target[k])) out[k] = mergeValues(target[k] as Data, v);
+  }
+  return out;
+}
+
+/** A copy of the plain maps and arrays, so edits before a commit stay local. */
+function clone<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(clone) as T;
+  if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) as T;
+  return v;
+}
+
 let counter = 0;
 function newId(): string {
   return `fake${(++counter).toString(36).padStart(6, "0")}${Math.random()
@@ -105,7 +126,7 @@ class DocRef {
     const cur = col(this.colName).get(this.id);
     col(this.colName).set(
       this.id,
-      opts?.merge && cur ? applyValues(cur, data) : applyValues({}, data),
+      opts?.merge && cur ? mergeValues(cur, data) : applyValues({}, data),
     );
   }
   async update(patch: Data): Promise<void> {
@@ -165,6 +186,14 @@ class Query {
     );
     return { docs, empty: docs.length === 0, size: docs.length };
   }
+  count(): { get(): Promise<{ data(): { count: number } }> } {
+    return {
+      get: async () => {
+        const snap = await this.get();
+        return { data: () => ({ count: snap.size }) };
+      },
+    };
+  }
 }
 
 class ColRef extends Query {
@@ -192,12 +221,54 @@ class Batch {
   }
 }
 
+/** Reads see the store as it is; writes wait for the callback to resolve. */
+class Transaction {
+  private ops: Array<() => Promise<void>> = [];
+  async get(ref: DocRef): Promise<Snap> {
+    return new Snap(ref.id, clone(col(ref.colName).get(ref.id)), ref);
+  }
+  set(ref: DocRef, data: Data, opts?: { merge?: boolean }): Transaction {
+    this.ops.push(() => ref.set(data, opts));
+    return this;
+  }
+  update(ref: DocRef, data: Data): Transaction {
+    this.ops.push(() => ref.update(data));
+    return this;
+  }
+  delete(ref: DocRef): Transaction {
+    this.ops.push(() => ref.delete());
+    return this;
+  }
+  async commit(): Promise<void> {
+    for (const op of this.ops) await op();
+  }
+}
+
+/**
+ * Every transaction waits for the one before it, which is all the isolation
+ * the app needs from Firestore here. A callback that throws writes nothing.
+ */
+let transactions: Promise<unknown> = Promise.resolve();
+
 export const fakeDb = {
   collection(name: string): ColRef {
     return new ColRef(name);
   },
   batch(): Batch {
     return new Batch();
+  },
+  async getAll(...refs: DocRef[]): Promise<Snap[]> {
+    return Promise.all(refs.map((r) => r.get()));
+  },
+  runTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+    const run = transactions.then(async () => {
+      const tx = new Transaction();
+      const result = await fn(tx);
+      await tx.commit();
+      return result;
+    });
+    transactions = run.catch(() => undefined);
+    return run;
   },
 };
 
@@ -258,6 +329,7 @@ export const fakeAuth = {
 export function resetFakeFirebase(): void {
   store.clear();
   revoked.clear();
+  transactions = Promise.resolve();
 }
 
 export function dumpStore(): Record<string, number> {

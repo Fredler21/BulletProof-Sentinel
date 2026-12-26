@@ -20,7 +20,7 @@ export default function DashboardError({
         Something went wrong loading this page
       </h2>
       <p className="mt-2 text-sm text-sentinel-muted">
-        The page failed to render server-side. The dashboard is still online —
+        The page failed to render server-side. The dashboard is still online,
         try again, or jump to a different section.
       </p>
       {error.digest && (

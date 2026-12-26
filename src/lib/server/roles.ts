@@ -7,7 +7,7 @@ import type { SessionUser, UserRole, UserRoleDoc } from "@/lib/types";
 const COL = "user_roles";
 
 // Short TTL: a promotion made on another serverless instance becomes visible
-// within a minute. Only *found* documents are cached — never a miss — so a
+// within a minute. Only *found* documents are cached, never a miss, so a
 // freshly created role can't be shadowed by a stale null.
 const ROLE_CACHE_TTL_MS = 60_000;
 

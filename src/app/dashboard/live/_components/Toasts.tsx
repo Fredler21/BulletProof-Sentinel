@@ -64,7 +64,7 @@ export function Toasts({ items }: { items: LiveFeedItem[] }): React.ReactElement
             <p className="text-[13px] font-medium text-sentinel-fg">{t.title}</p>
             <p className="truncate font-mono text-[11px] text-sentinel-muted">{t.body}</p>
             {t.ip && (
-              <Link href={`/dashboard/investigate?ip=${encodeURIComponent(t.ip)}`} className="mt-1 inline-block text-[11px] text-sentinel-accent hover:underline">
+              <Link prefetch={false} href={`/dashboard/investigate?ip=${encodeURIComponent(t.ip)}`} className="mt-1 inline-block text-[11px] text-sentinel-accent hover:underline">
                 Investigate
               </Link>
             )}
