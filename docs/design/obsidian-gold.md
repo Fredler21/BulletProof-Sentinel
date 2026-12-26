@@ -45,16 +45,21 @@ Rules that apply to every screen:
 | Ink | `#1c1917` |
 | Secondary text | `#57534e` |
 | Muted text | `#a8a29e` |
-| Gold (darker so it passes contrast on white) | `#b8860b` |
-| On gold | `#ffffff` |
+| Gold (darker than Night; passes on white for large text and icons only) | `#b8860b` |
+| On gold | `#1a1300` |
 
-| Severity | Day value |
-| --- | --- |
-| Critical | `#dc2626` |
-| High | `#ea580c` |
-| Medium | `#ca8a04` |
-| Low | `#0284c7` |
-| Healthy | `#0f766e` |
+White on the Day gold is about 3.3:1, too low for button labels, so text on gold is near black (about 5.7:1). Night shift already used it.
+
+| Severity | Day value | Day chip text |
+| --- | --- | --- |
+| Critical | `#dc2626` | `#b91c1c` |
+| High | `#ea580c` | `#9a3412` |
+| Medium | `#ca8a04` | `#854d0e` |
+| Low | `#0284c7` | `#0369a1` |
+| Healthy | `#0f766e` | `#115e59` |
+| Gold (accent chips such as TOR EXIT) | `#b8860b` | `#856108` |
+
+Chips are 11px text over a 10% tint of their own colour. On Day the severity colours measure only about 2.7:1 to 4.1:1 there, so chip text uses the deeper shades above, which clear 4.5:1 on white cards and on the canvas. Dots, bars and borders keep the severity values, and Night chips are unchanged.
 
 ## Fonts
 
@@ -78,10 +83,10 @@ Cards are flat: a 1px border, no drop shadow, and on Night shift a faint 1px top
 
 ## Shell
 
-* **Desktop and tablet:** a 64px icon only rail on the left. The shield mark sits at the top, then icons grouped by thin dividers in the order Monitor, Defend, Assess, Intelligence, Admin (admin groups appear per role). The active item has a gold icon and a 2px gold bar on the left edge. Hovering an icon shows a tooltip with its label.
+* **Desktop and tablet:** a 64px icon only rail on the left. The shield mark sits at the top, then icons grouped by thin dividers in the order Monitor, Defend, Assess, Intelligence, Admin (admin groups appear per role). The active item has a gold icon and a 2px gold bar on the left edge. Hovering or focusing an icon shows a tooltip with its label. In windows up to 920px tall the rail tightens its spacing so all seventeen items of a super admin fit a 900px window, and in anything shorter the list scrolls with its scrollbar hidden.
 * **Command bar:** 56px tall across the top. It holds the wordmark, the command palette trigger styled as a search field ("Search, jump or ask... Ctrl K"), the global threat level pill (calm, elevated, critical), the Night and Day toggle, a bell with the open alert count, and the avatar menu with sign out.
 * **Phone:** the bottom tab bar and the More sheet stay, restyled with the tokens. The active tab is gold.
-* **Overview:** a bento grid of mixed tile sizes with 20px gutters. Threat picture (4 columns, 2 rows), Open alerts (4 columns), Where attacks come from (4 columns, the map plus the top five countries), Top attackers (8 columns), Decoys (4 columns, the seven traps with status dot, name, path, hits and a seven day sparkline), and a full width Live stream with a gold Live pulse.
+* **Overview:** a bento grid of mixed tile sizes with 20px gutters. Threat picture (4 columns, 2 rows), Open alerts (4 columns), Where attacks come from (4 columns, the map plus the top five countries), Top attackers (8 columns), Decoys (4 columns, the seven traps with status dot, name, path and hits), and a full width Live stream with a gold Live pulse.
 * **Charts:** a gold area with a soft fade for a single series, severity colours for stacked bars, a faint grid in the border colour, monospace axis labels.
 * **Landing and sign in:** an obsidian hero band with a thin gold glow line and a gold primary button.
 
@@ -94,7 +99,7 @@ The map is MapLibre GL on free OpenFreeMap vector tiles. It needs no key and no 
 | Day | Derived from the Positron look: pale land, light water, grey labels |
 | Night | Land `#0f0f12`, water `#141418`, roads `#232328`, muted labels |
 
-Attack sources are a GeoJSON source drawn as three circle layers (halo, body, pulse ring). Each bubble is coloured by the worst severity seen from that source and sized by event count on a square root scale. One gold marker shows the home node. Hovering a bubble shows IP, city, country, org and flags, inserted as text and never as HTML. Clicking flies the map to that city and links to the investigator. A dark glass card floats over the left side with the key numbers, a small legend ("Last 30 minutes, 97 sources") and minimal zoom controls. Phones narrower than 480px show the top countries list instead of the map.
+Attack sources are a GeoJSON source drawn as three circle layers (halo, body, pulse ring). Each bubble is coloured by the worst severity seen from that source and sized by event count on a square root scale. One gold marker shows the home node. Hovering a bubble shows IP, city, country, org and flags, inserted as text and never as HTML. Clicking flies the map to that city and links to the investigator. A dark glass card floats over the left side with the key numbers, a small legend ("Last hour · 97 sources" on the Live console, "Last 24 hours · 97 sources" on the Overview) and minimal zoom controls. Phones narrower than 480px show the top countries list instead of the map.
 
 The Content Security Policy gains exactly two things for the map: `connect-src https://tiles.openfreemap.org` and `worker-src 'self' blob:`.
 
@@ -113,11 +118,13 @@ Each flag is a chip with a tint and a text label, shown wherever an address appe
 
 A request with no usable client address (no forwarded header, a direct hit, loopback) is never counted, flagged or blocked. An event whose address was reported by the caller rather than seen by the server never raises a flag.
 
+Each server instance caches an address's flags for 15 seconds, and a new flag clears that cache only on the instance that raised it, so on another instance a new chip can take up to 15 seconds to appear.
+
 ### Brute force rules
 
 * Counted: every decoy login post (`honeypot.credentials`) and every failed real sign in (`auth.login.failure`, sent by a small beacon from the sign in page).
 * Defaults: threshold 5 attempts, window 10 minutes, one detection alert per address per 6 hours. Allowed ranges: threshold 3 to 50, window 5 to 60 minutes, dedupe 1 to 24 hours. Edited on the Detections card of the Integrations page.
-* The first attempt still raises its own alert. Once the flag is active, further attempts record as events but create no alert of their own. The detection alert's title and count update instead, so six attempts produce one alert.
+* Attempts below the threshold still raise their own alert each, so with the defaults the first four attempts make four per attempt alerts. The fifth raises the flag and one detection alert. From then on attempts record as events but create no alert of their own, and the detection alert's title and count update instead, so six attempts produce five alerts in all: four per attempt alerts and one detection alert.
 * The detection alert is high severity, titled like "Brute force against /wp-login.php from 185.220.101.47 (5 attempts in 3 min)".
 * A successful sign in from an address whose flag is under an hour old turns the open alert critical and retitles it "Brute force followed by a successful sign in from ...".
 * Auto block is a separate rule with its own higher threshold (8 in 15 minutes). It is off unless enabled on the same card, with `AUTO_BLOCK_ENABLED` as the fallback.
@@ -127,6 +134,8 @@ A request with no usable client address (no forwarded header, a direct hit, loop
 * Counted in the edge middleware, in memory, per address over a sliding 60 seconds, bounded at 2,000 addresses. No Firestore write happens per request.
 * Default limit: 120 requests a minute, set by the `FLOOD_PER_IP_PER_MIN` environment variable. The card on the Integrations page shows it read only.
 * Not counted: static assets, the internal flood route, and the Live console polling routes. Decoy paths and `/api/*` are counted.
+* Paths ending in a static file extension (`.png`, `.jpg`, `.svg`, `.ico`, `.webp`, `.txt`, `.xml`, `.woff` and the like) never reach the middleware, so the flood counter never sees them, decoy or not.
+* The console keeps its own traffic low: rail links and the links repeated on every row (addresses, alerts, events, decoys, top sources) do not prefetch, while page level links such as View all keep prefetching. A quick minute of browsing measured 12 requests against the 120 limit on 2026-12-25 (Overview, Alerts, Events, one investigation, Live and Honeypots at 1440 by 900, scrolling each, with 60 seeded attacker addresses; static chunks, map styles, the icon and the Live polling routes left out of the count).
 * On crossing the limit the middleware sends one fire and forget report to `/api/internal/flood`, authenticated with `INTERNAL_SECRET` (falling back to `CRON_SECRET`).
 * The route records a high severity `flood.detected` event, sets the flag, and raises one alert titled like "HTTP flood on /admin: 340 req/min from 45.155.205.233" with a Block action, once per address per 30 minutes.
 * The Live console shows a Traffic storm banner when a flood flag is under 10 minutes old, or when the current minute holds more than 5 times the trailing hourly per minute average with at least 30 events in it. It names the rate, the top paths and the addresses, offers Block for each, and can be dismissed until the next trigger.

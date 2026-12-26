@@ -111,7 +111,7 @@ npm run dev
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-The indexes file also enables the TTL policy on `security_events.expiresAt`, so old events are deleted by Firestore for free.
+The indexes file also enables the TTL policy on `security_events.expiresAt`, so old events are deleted by Firestore for free. Per address activity documents carry the same kind of field, so enable a TTL policy on `ip_activity.expiresAt` the same way (in the Firebase console, or with a matching entry in the indexes file); a quiet address is then forgotten 30 days after it was last seen.
 
 ## Who can sign in
 
@@ -172,8 +172,7 @@ npm run shoot       # screenshot sweep of every page, both shifts and four scree
 
 The end-to-end run also boots a deliberately vulnerable mock site (a fake PHP and WordPress install with a leaked `.env`, open CORS and no security headers) on loopback, registers it as a verified asset, scans it and checks that the scanner reports every weakness. The honeypot and Embed API paths are hit from spoofed addresses to prove that events, alerts and auto blocking fire. That loopback target is only reachable while the in-memory fake is active and `SENTINEL_SCAN_ALLOW_LOOPBACK=1` is set, and only for scan targets; webhooks and quick checks keep refusing private addresses.
 
-Two scenarios cover the detections end to end. The brute force scenario posts six failed logins to a decoy from one address and checks that the BRUTE FORCE flag shows in the live feed and the investigator and that the six attempts produced exactly one alert. The flood scenario sends a burst of requests from one address and checks the flood.detected event, the single alert, the storm report in the live stats, and that the internal flood route refuses a wrong secret.
-
+Three scenarios cover the detections end to end. The brute force scenario posts six failed logins to a decoy from one address and checks that the BRUTE FORCE flag shows in the live feed and the investigator and that the six attempts produced exactly one detection alert (the four attempts before the threshold still raise one alert each). A parallel scenario posts eight attempts at once from a fresh address and expects every attempt counted and still a single detection alert. The flood scenario sends a burst of requests from one address and checks the flood.detected event, the single alert, the storm report in the live stats, and that the internal flood route refuses a wrong secret.
 
 `npm run shoot` drives a headless browser (puppeteer, dev only) against the production build with seeded data and writes one image per page, per shift and per screen size (360 by 800 up to 1440 by 900) to `tests/visual/out/`, which is git ignored. I look through them after a visual change.
 
@@ -184,7 +183,7 @@ The end-to-end suite sets `SENTINEL_FAKE_FIREBASE=1`, which swaps Firestore and 
 The look is called Obsidian Gold: near black panels, warm off white text and one gold accent that is used sparingly, for the active navigation item, the primary button, the live pulse, key numbers and chart lines. It ships in two shifts, and the full token tables are in [`docs/design/obsidian-gold.md`](docs/design/obsidian-gold.md).
 
 * **Night shift** is the default. Anyone who never touched the toggle gets it.
-* **Day shift** is the light twin: a warm grey canvas, white cards and a darker gold that still passes contrast on white. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
+* **Day shift** is the light twin: a warm grey canvas, white cards and a darker gold, with near black text on gold buttons and deeper chip colours so small text keeps its contrast. The choice is remembered in a cookie, so the server renders the right theme on the first byte and nothing flashes.
 
 On tablets and desktops a 64 pixel icon rail on the left holds the navigation grouped by job (Monitor, Defend, Assess, Intelligence and, for admins, Admin), with a tooltip on every icon. A command bar across the top holds the palette trigger, the global threat level, the Night and Day toggle, the bell with the open alert count and the avatar menu. Press Ctrl K anywhere for the command palette to jump to a page, an alert or an address. On phones the rail disappears: a bottom tab bar pins Overview, Alerts, Events and Honeypots and a More sheet lists every other section. The Overview is a bento grid of tiles, and every page was checked on a phone, two iPad sizes and a laptop in both shifts. The Live console stays dark in both shifts, because it is a terminal.
 
