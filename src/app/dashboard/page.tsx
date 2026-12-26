@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { listBlockedIps } from "@/lib/server/blocklist";
 import { listRecentAlerts, listRecentEvents } from "@/lib/server/events";
 import { listTraps } from "@/lib/server/honeypots";
 import { getLiveSnapshot } from "@/lib/server/liveSnapshot";
+import { currentUserCanRespond } from "@/lib/server/roles";
 import { requireSessionUser } from "@/lib/server/session";
 import type { LiveStatsPayload } from "@/lib/liveTypes";
 import type { AlertItem, HoneypotTrap, SecurityEvent } from "@/lib/types";
@@ -20,12 +22,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default async function DashboardOverview(): Promise<React.ReactElement> {
   await requireSessionUser();
+  // 100 alerts, the same read (and cache entry) as the bell in the layout, so
+  // the open count here and on the bell agree.
   const [snapResult, alertsResult, trapsResult, eventsResult] = await Promise.allSettled([
     getLiveSnapshot(),
-    listRecentAlerts(20),
+    listRecentAlerts(100),
     listTraps(),
     listRecentEvents(8),
   ]);
+  const [canRespond, blocked] = await Promise.all([
+    currentUserCanRespond().catch(() => false),
+    listBlockedIps().catch(() => []),
+  ]);
+  const blockedIps = new Set(blocked.map((b) => b.ip));
   const snap: LiveStatsPayload | null = snapResult.status === "fulfilled" ? snapResult.value : null;
   const alerts: AlertItem[] = alertsResult.status === "fulfilled" ? alertsResult.value : [];
   const traps: HoneypotTrap[] = trapsResult.status === "fulfilled" ? trapsResult.value : [];
@@ -97,7 +106,7 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
           <div className="card-body">
             <div className="flex items-baseline gap-3">
               <span className="font-display text-[28px] leading-none text-sentinel-fg tabular-nums">
-                {openAlerts.length}
+                {openAlerts.length > 99 ? "99+" : openAlerts.length}
               </span>
               {criticalOpen > 0 && <span className="badge badge-critical">{criticalOpen} critical</span>}
             </div>
@@ -115,7 +124,7 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
             <AttackMap
               sources={mapSources}
               height={220}
-              legend={"Last 24 hours · " + mapSources.length + " sources"}
+              legend={"Last 24 hours · " + mapSources.length + (mapSources.length === 1 ? " source" : " sources")}
               fallback={countries}
             />
             {/* Phones under 480px get the list as the map's fallback instead. */}
@@ -133,7 +142,7 @@ export default async function DashboardOverview(): Promise<React.ReactElement> {
             </Link>
           </header>
           <div className="card-body">
-            <AttackerTable sources={snap?.topSources24h ?? []} />
+            <AttackerTable sources={snap?.topSources24h ?? []} canRespond={canRespond} blockedIps={blockedIps} />
           </div>
         </section>
 
@@ -258,7 +267,16 @@ function CountryRows({
   );
 }
 
-function AttackerTable({ sources }: { sources: LiveStatsPayload["topSources24h"] }): React.ReactElement {
+function AttackerTable({
+  sources,
+  canRespond,
+  blockedIps,
+}: {
+  sources: LiveStatsPayload["topSources24h"];
+  /** Viewers see no block control. */
+  canRespond: boolean;
+  blockedIps: Set<string>;
+}): React.ReactElement {
   if (sources.length === 0) {
     return <p className="text-sm text-sentinel-muted">No source addresses yet.</p>;
   }
@@ -309,7 +327,11 @@ function AttackerTable({ sources }: { sources: LiveStatsPayload["topSources24h"]
                   >
                     Investigate
                   </Link>
-                  <BlockIpButton ip={s.ip} reason="Blocked from the Overview" ttlHours={24} />
+                  {blockedIps.has(s.ip) ? (
+                    <span className="badge badge-critical">Blocked</span>
+                  ) : canRespond ? (
+                    <BlockIpButton ip={s.ip} reason="Blocked from the Overview" ttlHours={24} />
+                  ) : null}
                 </span>
               </td>
             </tr>

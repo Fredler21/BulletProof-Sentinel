@@ -2,8 +2,10 @@
  * Visual sweep: boots a production build with the fake Firebase, signs in with
  * a fake token, then loads every console page at four sizes in both shifts.
  * It records console errors, uncaught page errors and horizontal overflow,
+ * checks that the page was not redirected (a lost session lands on /login)
+ * and that the last icon rail link can be reached wherever the rail shows,
  * saves a full page screenshot of each, prints a table and exits 1 on any
- * error or overflow. Run `npm run build` first.
+ * failure. Run `npm run build` first.
  *
  *   npm run shoot
  */
@@ -136,6 +138,9 @@ async function main() {
     for (const shift of SHIFTS) {
       for (const size of SIZES) {
         for (const p of PAGES) {
+          // Leave the previous page first: resizing it shows other links, and
+          // their prefetches would run while the session cookie is swapped.
+          await page.goto("about:blank");
           await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 1 });
           await page.deleteCookie(
             { name: "sentinel-theme", url: base },
@@ -158,11 +163,26 @@ async function main() {
           const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,
           );
+          // Every page is visited with a session, so none may redirect.
+          const finalUrl = new URL(page.url());
+          const urlOk = finalUrl.pathname + finalUrl.search === p;
+          // Where the rail is visible, its last link must be on screen or the
+          // list must scroll to it.
+          const railOk = await page.evaluate(() => {
+            const nav = document.querySelector('aside[aria-label="Console navigation"] nav');
+            if (!nav || nav.getClientRects().length === 0) return true;
+            const links = nav.querySelectorAll("a");
+            const last = links[links.length - 1];
+            if (!last) return false;
+            if (last.getBoundingClientRect().bottom <= window.innerHeight) return true;
+            const oy = getComputedStyle(nav).overflowY;
+            return nav.scrollHeight > nav.clientHeight && (oy === "auto" || oy === "scroll");
+          });
           await page.screenshot({
             path: path.join(OUT_DIR, `${slug(p)}-${size.width}-${shift.name}.png`),
             fullPage: true,
           });
-          rows.push({ page: p, width: size.width, shift: shift.name, errors: [...errors], overflow });
+          rows.push({ page: p, width: size.width, shift: shift.name, errors: [...errors], overflow, urlOk, finalUrl: finalUrl.pathname + finalUrl.search, railOk });
         }
       }
     }
@@ -172,15 +192,17 @@ async function main() {
   }
 
   const pad = (s, n) => String(s).padEnd(n);
-  console.log(`\n${pad("page", 40)}${pad("width", 7)}${pad("shift", 7)}${pad("errors", 8)}overflow`);
+  console.log(`\n${pad("page", 40)}${pad("width", 7)}${pad("shift", 7)}${pad("errors", 8)}${pad("overflow", 10)}${pad("url", 6)}rail`);
   for (const r of rows) {
-    console.log(`${pad(r.page, 40)}${pad(r.width, 7)}${pad(r.shift, 7)}${pad(r.errors.length, 8)}${r.overflow ? "YES" : "no"}`);
+    console.log(`${pad(r.page, 40)}${pad(r.width, 7)}${pad(r.shift, 7)}${pad(r.errors.length, 8)}${pad(r.overflow ? "YES" : "no", 10)}${pad(r.urlOk ? "ok" : "MOVED", 6)}${r.railOk ? "ok" : "CUT"}`);
   }
-  const bad = rows.filter((r) => r.errors.length > 0 || r.overflow);
+  const bad = rows.filter((r) => r.errors.length > 0 || r.overflow || !r.urlOk || !r.railOk);
   for (const r of bad) {
     for (const e of r.errors) console.log(`  ${r.page} ${r.width} ${r.shift}: ${e}`);
+    if (!r.urlOk) console.log(`  ${r.page} ${r.width} ${r.shift}: landed on ${r.finalUrl}`);
+    if (!r.railOk) console.log(`  ${r.page} ${r.width} ${r.shift}: the last rail link cannot be reached`);
   }
-  console.log(`\n${rows.length} screenshots, ${bad.length} with errors or overflow`);
+  console.log(`\n${rows.length} screenshots, ${bad.length} with errors, overflow, a redirect or a cut off rail`);
   if (rows.length === 0 || bad.length > 0) {
     if (bad.length > 0 && serverLog.includes("Error")) console.log("\nserver log tail:\n" + serverLog.slice(-1500));
     process.exit(1);

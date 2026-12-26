@@ -62,7 +62,7 @@ export function LiveConsole({ canRespond }: { canRespond: boolean }): React.Reac
         <AttackMap
           sources={hourSources}
           height={300}
-          legend={"Last hour · " + hourSources.length + " sources"}
+          legend={"Last hour · " + hourSources.length + (hourSources.length === 1 ? " source" : " sources")}
           overlay={<MapStats stats={stats} />}
         />
 

@@ -27,14 +27,29 @@ export function TrafficStormBanner({
 
   if (!storm.active || dismissed) return null;
 
+  // The minute count is recorded events, not requests: a flood on a plain
+  // page records one event per report, so the flood peak leads when a flood
+  // flag drives the banner.
+  const peak = storm.ips.reduce((max, f) => Math.max(max, f.peakPerMinute), 0);
+  const floodLine =
+    storm.ips.length > 0
+      ? (storm.ips.length === 1 ? "One address is" : `${storm.ips.length} addresses are`) +
+        ` flooding the site, peaking at ${peak} requests per minute`
+      : null;
+  const recordedLine =
+    `${storm.perMinute} ${storm.perMinute === 1 ? "event" : "events"} recorded in the last minute` +
+    ` against an hourly average of ${storm.hourAverage}`;
+
   return (
-    <div role="alert" className="rounded-xl border border-sev-critical/40 bg-sev-critical/10 px-4 py-3">
+    <div className="rounded-xl border border-sev-critical/40 bg-sev-critical/10 px-4 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-sm font-semibold text-sentinel-fg">Traffic storm</h2>
-          <p className="mt-0.5 text-xs text-sentinel-muted">
-            {storm.perMinute} requests in the last minute against an hourly average of {storm.hourAverage}
-          </p>
+          {/* Only the stable heading is announced; the numbers below change on every poll. */}
+          <h2 role="alert" className="font-display text-sm font-semibold text-sentinel-fg">
+            Traffic storm
+          </h2>
+          {floodLine && <p className="mt-0.5 text-xs text-sentinel-fg">{floodLine}</p>}
+          <p className="mt-0.5 text-xs text-sentinel-muted">{recordedLine}</p>
         </div>
         <button
           type="button"

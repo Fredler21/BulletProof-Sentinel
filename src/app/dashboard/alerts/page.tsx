@@ -11,7 +11,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AlertsPage(): Promise<React.ReactElement> {
   const alerts = await listRecentAlerts(100);
-  const flags = await getFlagsForIps(alerts.map((x) => x.ip).filter((ip): ip is string => !!ip));
+  // Chips are extra: a failed flags read leaves them off instead of breaking the page.
+  const flags = await getFlagsForIps(alerts.map((x) => x.ip).filter((ip): ip is string => !!ip)).catch(
+    () => new Map<string, AttackerFlag[]>(),
+  );
   const open = alerts.filter((a) => (a.status ?? "open") !== "resolved");
   const resolved = alerts.filter((a) => (a.status ?? "open") === "resolved");
   return (

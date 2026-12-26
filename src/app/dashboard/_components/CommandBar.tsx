@@ -29,7 +29,7 @@ export function CommandBar({
           className="flex shrink-0 items-center gap-2 md:hidden"
           aria-label="Sentinel overview"
         >
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-sentinel-accent text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-md bg-sentinel-accentMuted text-sentinel-accent">
             <Icon name="shield" className="h-4 w-4" strokeWidth={2.2} />
           </span>
         </Link>
@@ -53,7 +53,7 @@ export function CommandBar({
           >
             <Icon name="bell" className="h-[18px] w-[18px]" />
             {openAlerts > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 grid min-w-[16px] place-items-center rounded-full bg-sentinel-accent px-1 text-[10px] font-semibold leading-4 text-sentinel-bg">
+              <span className="absolute -right-0.5 -top-0.5 grid min-w-[16px] place-items-center rounded-full bg-sentinel-accent px-1 text-[10px] font-semibold leading-4 text-sentinel-onAccent">
                 {openAlerts > 99 ? "99+" : openAlerts}
               </span>
             )}

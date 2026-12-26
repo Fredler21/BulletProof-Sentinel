@@ -106,6 +106,8 @@ export function AttackMap({
   const viewRef = useRef({ fitted: false, userMoved: false });
   const overlayRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
+  // The maplibre chunk failed to load or WebGL is unavailable.
+  const [failed, setFailed] = useState(false);
 
   // Keep the latest sources for the style reload, and push them to the map.
   // The first located sources frame the camera; later updates never move it.
@@ -154,6 +156,8 @@ export function AttackMap({
         style: STYLE_URL[shiftRef.current],
         center: [0, 25],
         zoom: 0.9,
+        // One world: a repeated copy would show every bubble twice when zoomed out.
+        renderWorldCopies: false,
         attributionControl: false,
       });
       // OpenFreeMap and OpenStreetMap credit stays visible, top right, clear of the controls.
@@ -322,7 +326,14 @@ export function AttackMap({
         pausePulse();
       } else if (!started) {
         started = true;
-        void start(container);
+        start(container).catch(() => {
+          // A chunk that would not load or a browser without WebGL: show the
+          // fallback instead of an empty frame.
+          map?.remove();
+          map = null;
+          mapRef.current = null;
+          if (!disposed) setFailed(true);
+        });
       } else {
         resumePulse?.();
       }
@@ -341,6 +352,18 @@ export function AttackMap({
   }, []);
 
   if (narrow) return <>{fallback ?? null}</>;
+  // Not the `fallback` list: the map only starts from 480px, where the
+  // Overview already shows that list under the map, so a message stands in.
+  if (failed) {
+    return (
+      <div
+        className="flex items-center justify-center rounded-xl border border-sentinel-border px-4 text-center text-sm text-sentinel-muted"
+        style={{ height }}
+      >
+        The map could not load in this browser. The lists beside it still show where attacks come from.
+      </div>
+    );
+  }
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-sentinel-border" style={{ height }}>

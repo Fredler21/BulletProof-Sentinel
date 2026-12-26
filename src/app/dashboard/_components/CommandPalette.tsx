@@ -37,7 +37,7 @@ function Option({
       onClick={() => onPick(command)}
       className={
         "flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm " +
-        (active ? "bg-sentinel-panel2 text-sentinel-fg" : "text-sentinel-muted")
+        (active ? "bg-sentinel-panelHover text-sentinel-fg" : "text-sentinel-muted")
       }
     >
       <span className="truncate">{command.label}</span>
@@ -68,16 +68,19 @@ export function CommandPalette({
     triggerRef.current?.focus();
   }, []);
 
+  // Ctrl K opens the palette, and closes it again through close() so focus
+  // goes back to the trigger.
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
       if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        setOpen((v) => !v);
+        if (open) close();
+        else setOpen(true);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [open, close]);
 
   // Reset and fetch the newest alerts once per open.
   useEffect(() => {
@@ -114,6 +117,12 @@ export function CommandPalette({
     setActive(0);
   }, [query]);
 
+  // Keep the active option in view while the arrow keys walk the list.
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById("palette-opt-" + active)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, results]);
+
   function pick(c: Command): void {
     setOpen(false);
     router.push(c.href);
@@ -133,6 +142,9 @@ export function CommandPalette({
     } else if (e.key === "Escape") {
       e.preventDefault();
       close();
+    } else if (e.key === "Tab") {
+      // The input is the dialog's only control: keep focus inside the modal.
+      e.preventDefault();
     }
   }
 

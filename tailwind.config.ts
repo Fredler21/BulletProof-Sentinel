@@ -59,6 +59,11 @@ const config: Config = {
         "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "500" }],
         "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "600" }],
       },
+      screens: {
+        // Short windows: the icon rail tightens its rhythm so a super admin's
+        // seventeen items fit a 900px tall window without scrolling.
+        short: { raw: "(max-height: 920px)" },
+      },
       maxWidth: {
         console: "1440px",
       },

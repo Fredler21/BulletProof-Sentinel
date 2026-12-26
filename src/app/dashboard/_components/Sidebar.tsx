@@ -5,7 +5,9 @@ import type { NavGroup } from "@/app/dashboard/_nav";
 
 /**
  * The 64px icon rail on the left of every console page from tablet width up.
- * Icons only, with tooltips. Hidden on phones (see MobileNav).
+ * Icons only, with tooltips. Hidden on phones (see MobileNav). The item list
+ * scrolls (scrollbar hidden) when a window is too short for it, and tightens
+ * its rhythm in windows up to 920px tall so it rarely has to.
  */
 export function Sidebar({
   groups,
@@ -25,7 +27,7 @@ export function Sidebar({
       <Link
         href="/dashboard"
         prefetch={false}
-        className="flex h-14 shrink-0 items-center justify-center"
+        className="flex h-14 shrink-0 items-center justify-center short:h-12"
         aria-label="Sentinel overview"
       >
         <span className="grid h-8 w-8 place-items-center rounded-md bg-sentinel-accentMuted text-sentinel-accent">
@@ -33,12 +35,12 @@ export function Sidebar({
         </span>
       </Link>
 
-      <nav className="flex w-full flex-1 flex-col items-center pb-4 pt-1 scrollbar-none">
+      <nav className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain pb-4 pt-1 scrollbar-none short:pb-2">
         {groups.map((g, i) => (
           <div key={g.title} className="flex flex-col items-center">
-            {i > 0 ? <hr className="my-2 w-8 border-sentinel-border" /> : null}
+            {i > 0 ? <hr className="my-2 w-8 border-sentinel-border short:my-1.5" /> : null}
             <h2 className="sr-only">{g.title}</h2>
-            <ul className="flex flex-col items-center gap-1">
+            <ul className="flex flex-col items-center gap-1 short:gap-0.5">
               {g.items.map((it) => (
                 <li key={it.href}>
                   <NavLink href={it.href} label={it.label} icon={it.icon} variant="sidebar" />
@@ -49,7 +51,7 @@ export function Sidebar({
         ))}
       </nav>
 
-      <div className="flex h-14 shrink-0 items-center justify-center">
+      <div className="flex h-14 shrink-0 items-center justify-center short:h-12">
         <span
           title={displayName + ", " + roleLabel}
           className="grid h-8 w-8 place-items-center rounded-full bg-sentinel-panelHover font-mono text-sm font-semibold text-sentinel-fg"

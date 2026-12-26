@@ -7,6 +7,7 @@ import { FlagChips } from "@/app/dashboard/_components/FlagChip";
 import { SeverityBadge } from "@/app/dashboard/_components/SeverityBadge";
 import { TimeAgo } from "@/app/dashboard/_components/TimeAgo";
 import Link from "next/link";
+import type { AttackerFlag } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,8 @@ export default async function EventsPage(): Promise<React.ReactElement> {
   const projectMap = new Map(projects.map((p) => [p.id, p]));
   const ips = events.map((e) => e.ip).filter((ip): ip is string => Boolean(ip));
   const geo = await getGeoForIps(ips);
-  const flags = await getFlagsForIps(ips);
+  // Chips are extra: a failed flags read leaves them off instead of breaking the page.
+  const flags = await getFlagsForIps(ips).catch(() => new Map<string, AttackerFlag[]>());
   void noteCloudFromGeo(geo);
   return (
     <div className="space-y-6">
