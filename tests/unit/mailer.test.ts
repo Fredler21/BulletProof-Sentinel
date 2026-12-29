@@ -8,6 +8,7 @@ import {
   emailCap,
   notifyAlertByEmail,
   resolveEmailTarget,
+  scheduleAlertEmail,
   sendEmail,
 } from "@/lib/server/mailer";
 import type { AlertItem, SecurityEvent } from "@/lib/types";
@@ -82,10 +83,22 @@ describe("buildAlertEmail", () => {
     expect(m.text).not.toContain("/dashboard/alerts/");
   });
 
-  it("says how many alerts were held back when the cap tripped", () => {
+  it("opens with how many alerts were held back when the cap tripped", () => {
     const m = buildAlertEmail(alert, event, 7);
-    expect(m.text).toContain("7 alerts were not emailed in the last hour");
-    expect(m.html).toContain("7 alerts were not emailed");
+    expect(m.text.startsWith("7 alerts were not emailed because the hourly cap of 60 was reached.")).toBe(true);
+    expect(m.html.indexOf("7 alerts were not emailed")).toBeLessThan(m.html.indexOf("<h1"));
+    expect(buildAlertEmail(alert, event, 1).text).toContain("1 alert was not emailed");
+  });
+
+  it("keeps attacker text out of the headers and within length", () => {
+    const nasty = { ...alert, title: "Login as admin\r\nBcc: victim@example.net\u0000" + "x".repeat(400) };
+    const m = buildAlertEmail(nasty, { ...event, userAgent: "u".repeat(900) });
+    expect(m.subject).not.toMatch(/[\r\n\u0000]/);
+    expect(m.subject.length).toBeLessThanOrEqual(150);
+    expect(m.subject.startsWith("[Sentinel] High: Login as admin Bcc: victim@example.net")).toBe(true);
+    expect(m.text).not.toMatch(/[\r\u0000]/);
+    const browser = m.text.split("\n").find((l) => l.startsWith("Browser: ")) ?? "";
+    expect(browser.length).toBeLessThanOrEqual("Browser: ".length + 200);
   });
 });
 
@@ -124,6 +137,24 @@ describe("sendEmail", () => {
   });
 });
 
+describe("scheduleAlertEmail", () => {
+  it("runs the send outside a request without throwing", async () => {
+    await saveEmailSettings({ emailEnabled: true, emailRecipients: ["ops@example.com"], emailMinSeverity: "low" }, "u1");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const original = globalThis.fetch;
+    const seen = fakeFetch(200);
+    globalThis.fetch = seen as unknown as typeof fetch;
+    try {
+      expect(() => scheduleAlertEmail(alert, event)).not.toThrow();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(seen).toHaveBeenCalledTimes(1);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
 describe("emailCap", () => {
   it("allows the cap per hour, holds the rest and reports them in the next hour", () => {
     const t0 = 1_767_000_000_000;
@@ -134,6 +165,14 @@ describe("emailCap", () => {
     expect(emailCap.take(t0 + 2000)).toEqual({ send: false, heldBack: 2 });
     expect(emailCap.take(t0 + 3_600_001)).toEqual({ send: true, heldBack: 2 });
     expect(emailCap.take(t0 + 3_600_002)).toEqual({ send: true, heldBack: 0 });
+  });
+
+  it("reports a restored count on the next send after a failed one", () => {
+    const t0 = 1_767_000_000_000;
+    expect(emailCap.take(t0)).toEqual({ send: true, heldBack: 0 });
+    emailCap.restore(3);
+    expect(emailCap.take(t0 + 1)).toEqual({ send: true, heldBack: 3 });
+    expect(emailCap.take(t0 + 2)).toEqual({ send: true, heldBack: 0 });
   });
 });
 
@@ -159,5 +198,19 @@ describe("resolveEmailTarget and notifyAlertByEmail", () => {
     const broken = vi.fn(async () => { throw new Error("down"); });
     await expect(notifyAlertByEmail(alert, event, broken)).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it("gives a held count back when the send that carried it fails", async () => {
+    await saveEmailSettings({ emailEnabled: true, emailRecipients: ["ops@example.com"], emailMinSeverity: "low" }, "u1");
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const t0 = 1_767_000_000_000;
+    for (let i = 0; i < EMAIL_CAP_PER_HOUR; i++) emailCap.take(t0 + i);
+    expect(emailCap.take(t0 + 100).send).toBe(false);
+    vi.spyOn(Date, "now").mockReturnValue(t0 + 3_600_001);
+    await notifyAlertByEmail(alert, event, fakeFetch(500, { message: "boom" }));
+    const ok = fakeFetch(200);
+    await notifyAlertByEmail(alert, event, ok);
+    const body = JSON.parse(String((ok.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { text: string };
+    expect(body.text.startsWith("1 alert was not emailed")).toBe(true);
   });
 });

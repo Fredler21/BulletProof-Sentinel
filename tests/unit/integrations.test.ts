@@ -8,6 +8,7 @@ import {
   getIntegrationSettings,
   parseEmailInput,
   parseIntegrationInput,
+  parseRecipients,
   saveEmailSettings,
   saveIntegrationSettings,
 } from "@/lib/server/integrations";
@@ -146,5 +147,18 @@ describe("email settings storage", () => {
     expect(environmentStatus().find((s) => s.key === "email")?.on).toBe(false);
     process.env.RESEND_API_KEY = "re_test";
     expect(environmentStatus().find((s) => s.key === "email")?.on).toBe(true);
+  });
+});
+
+describe("recipient addresses", () => {
+  it("accepts plain ASCII addresses only", () => {
+    const ok = (v: string) => parseRecipients(v).ok;
+    expect(ok("ops+alerts@example.co.uk")).toBe(true);
+    expect(ok("first.last@sub.example.org")).toBe(true);
+    expect(ok("ops@example.com>")).toBe(false);
+    expect(ok("x<evil@example.com>")).toBe(false);
+    expect(ok("ops@example.com\u0000")).toBe(false);
+    expect(ok("ops@exam ple.com")).toBe(false);
+    expect(parseRecipients(["a,b@example.com"]).ok).toBe(false);
   });
 });

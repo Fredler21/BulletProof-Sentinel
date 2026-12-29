@@ -1,5 +1,5 @@
 import { getIntegrationSettings } from "@/lib/server/integrations";
-import { notifyAlertByEmail } from "@/lib/server/mailer";
+import { scheduleAlertEmail } from "@/lib/server/mailer";
 import type { AlertItem, SecurityEvent, ThreatSeverity } from "@/lib/types";
 
 /**
@@ -94,12 +94,13 @@ export function buildWebhookPayload(
   };
 }
 
-/** Webhook and email leave together; neither waits on the other and neither throws. */
+/** The webhook is awaited as before; the email is scheduled for after the response. */
 export async function notifyAlert(
   alert: AlertItem,
   event: SecurityEvent | null,
 ): Promise<void> {
-  await Promise.allSettled([deliverWebhook(alert, event), notifyAlertByEmail(alert, event)]);
+  scheduleAlertEmail(alert, event);
+  await deliverWebhook(alert, event);
 }
 
 async function deliverWebhook(

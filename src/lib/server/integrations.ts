@@ -17,8 +17,8 @@ const CACHE_TTL_MS = 60_000;
 const MAX_URL_LENGTH = 500;
 const MAX_RECIPIENTS = 5;
 const MAX_ADDRESS_LENGTH = 254;
-// Local part, an at sign, then a host with at least one dot in it.
-const ADDRESS = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
+// Plain ASCII only: a local part, an at sign, then a host with at least one dot.
+const ADDRESS = /^[A-Za-z0-9.!#$%&'*+\/=?^_{|}~-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
 export const SEVERITIES: ReadonlyArray<ThreatSeverity> = ["low", "medium", "high", "critical"];
 
@@ -192,22 +192,21 @@ export async function saveEmailSettings(
   );
 }
 
-/** Each card writes only its own fields over what is stored. */
+/**
+ * Each card writes only its own fields. A merge write, so two administrators
+ * saving different cards at the same moment cannot put each other's old
+ * values back. Arrays are replaced whole, which is what the recipients want.
+ */
 async function writeSettings(
   patch: Partial<IntegrationSettings>,
   updatedBy: string,
 ): Promise<IntegrationSettings> {
+  await adminDb
+    .collection(COL)
+    .doc(DOC)
+    .set({ ...patch, updatedAt: Date.now(), updatedBy }, { merge: true });
   invalidate(CACHE_KEY);
-  const current = await getIntegrationSettings();
-  const settings: IntegrationSettings = {
-    ...current,
-    ...patch,
-    updatedAt: Date.now(),
-    updatedBy,
-  };
-  await adminDb.collection(COL).doc(DOC).set(settings);
-  invalidate(CACHE_KEY);
-  return settings;
+  return getIntegrationSettings();
 }
 
 export interface EnvironmentStatus {

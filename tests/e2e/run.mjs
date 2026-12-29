@@ -75,6 +75,8 @@ async function main() {
       SENTINEL_ALLOWED_EMAILS: "alice@example.com,bob@example.com",
       CRON_SECRET,
       INTERNAL_SECRET,
+      // Never let a real Resend key on this machine send test mail from the suite.
+      RESEND_API_KEY: "",
       NEXT_TELEMETRY_DISABLED: "1",
       // Lets the scanner reach the vulnerable mock site on 127.0.0.1 (fake
       // mode only, see urlSafety.ts) and turns on automatic blocking so the
@@ -421,8 +423,12 @@ async function main() {
       const roleBob = (role) => fetch(base + "/api/roles/u2", { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ role }) });
       await roleBob("viewer");
       const mailViewer = await putMail({ emailRecipients: "bob@example.com", emailEnabled: true }, B);
+      await roleBob("security-analyst");
+      const mailAnalyst = await putMail({ emailRecipients: "bob@example.com", emailEnabled: true }, B);
+      const mailAnalystTest = await fetch(base + "/api/integrations/email/test", { method: "POST", headers: { "content-type": "application/json", ...B }, body: JSON.stringify({}) });
       await roleBob("it-admin");
       check("alert email settings are closed to a viewer", mailViewer.status === 403, String(mailViewer.status));
+      check("alert email settings and test are closed to a security analyst", mailAnalyst.status === 403 && mailAnalystTest.status === 403, `${mailAnalyst.status} ${mailAnalystTest.status}`);
       const mailBad = await putMail({ emailRecipients: "not an address" }, A);
       check("alert email rejects a malformed address", mailBad.status === 400, String(mailBad.status));
       const mailNone = await putMail({ emailEnabled: true }, A);
