@@ -13,6 +13,8 @@ import {
 import type { AlertItem, SecurityEvent } from "@/lib/types";
 
 const savedEnv = { ...process.env };
+// The two dash characters the copy rule forbids, written as escapes so this file holds none itself.
+const DASHES = new RegExp("[" + String.fromCharCode(0x2013, 0x2014) + "]");
 
 const alert: AlertItem = {
   id: "al_1",
@@ -74,8 +76,8 @@ describe("buildAlertEmail", () => {
     delete process.env.SENTINEL_PUBLIC_URL;
     const m = buildAlertEmail({ ...alert, severity: "critical" }, null);
     expect(m.subject).toContain("Critical:");
-    expect(m.text).not.toMatch(/[–—]/);
-    expect(m.html).not.toMatch(/[–—]/);
+    expect(m.text).not.toMatch(DASHES);
+    expect(m.html).not.toMatch(DASHES);
     expect(m.text).not.toContain("undefined");
     expect(m.text).not.toContain("/dashboard/alerts/");
   });

@@ -417,6 +417,30 @@ async function main() {
       const off = await put({ webhookUrl: "https://example.com/hooks/sentinel", webhookEnabled: false, minSeverity: "high" }, A);
       check("integrations can be switched off again", off.status === 200 && (await json(off)).settings?.webhookEnabled === false, String(off.status));
 
+      const putMail = (body, headers) => fetch(base + "/api/integrations/email", { method: "PUT", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const roleBob = (role) => fetch(base + "/api/roles/u2", { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ role }) });
+      await roleBob("viewer");
+      const mailViewer = await putMail({ emailRecipients: "bob@example.com", emailEnabled: true }, B);
+      await roleBob("it-admin");
+      check("alert email settings are closed to a viewer", mailViewer.status === 403, String(mailViewer.status));
+      const mailBad = await putMail({ emailRecipients: "not an address" }, A);
+      check("alert email rejects a malformed address", mailBad.status === 400, String(mailBad.status));
+      const mailNone = await putMail({ emailEnabled: true }, A);
+      check("alert email cannot be turned on without an address", mailNone.status === 400, String(mailNone.status));
+      const mailOk = await putMail({ emailRecipients: " Ops@Example.com, ops@example.com\nalice@example.org ", emailEnabled: true, emailMinSeverity: "low" }, A);
+      const mailSaved = await json(mailOk);
+      check("alert email saves a clean recipient list", mailOk.status === 200 && JSON.stringify(mailSaved.settings?.emailRecipients) === JSON.stringify(["ops@example.com", "alice@example.org"]) && mailSaved.settings?.emailEnabled === true && mailSaved.settings?.emailMinSeverity === "low", `${mailOk.status} ${JSON.stringify(mailSaved).slice(0, 120)}`);
+      const afterHook = await put({ webhookUrl: "https://example.com/hooks/sentinel", webhookEnabled: false, minSeverity: "high" }, A);
+      const afterHookBody = await json(afterHook);
+      check("saving the webhook card keeps the email card", afterHook.status === 200 && afterHookBody.settings?.emailEnabled === true && afterHookBody.settings?.emailRecipients?.length === 2, JSON.stringify(afterHookBody).slice(0, 120));
+      const mailTest = await fetch(base + "/api/integrations/email/test", { method: "POST", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({}) });
+      const mailTestBody = await json(mailTest);
+      check("email test explains the missing Resend key", mailTest.status === 400 && mailTestBody.error === "missing_key", `${mailTest.status} ${JSON.stringify(mailTestBody).slice(0, 80)}`);
+      const mailPage = await get("/dashboard/integrations", { headers: A });
+      check("integrations page shows the alert email card", mailPage.status === 200 && (await mailPage.text()).includes("Email is on"), String(mailPage.status));
+      const mailOff = await putMail({ emailRecipients: "ops@example.com", emailEnabled: false }, A);
+      check("alert email can be switched off again", mailOff.status === 200 && (await json(mailOff)).settings?.emailEnabled === false, String(mailOff.status));
+
       const putDet = (body, headers) => fetch(base + "/api/detections", { method: "PUT", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
       const setBob = (role) => fetch(base + "/api/roles/u2", { method: "PATCH", headers: { "content-type": "application/json", ...A }, body: JSON.stringify({ role }) });
       await setBob("viewer");
