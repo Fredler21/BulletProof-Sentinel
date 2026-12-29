@@ -1,4 +1,5 @@
 import { getIntegrationSettings } from "@/lib/server/integrations";
+import { scheduleAlertEmail } from "@/lib/server/mailer";
 import type { AlertItem, SecurityEvent, ThreatSeverity } from "@/lib/types";
 
 /**
@@ -6,7 +7,8 @@ import type { AlertItem, SecurityEvent, ThreatSeverity } from "@/lib/types";
  * is used first; ALERT_WEBHOOK_URL (with ALERT_WEBHOOK_MIN_SEVERITY,
  * default "high") is the fallback. The payload carries both `text` (Slack)
  * and `content` (Discord) so either works without configuration, plus a
- * structured `alert` object for custom receivers.
+ * structured `alert` object for custom receivers. The email channel in
+ * mailer.ts runs from the same hook, side by side with the webhook.
  */
 
 const WEIGHT: Record<ThreatSeverity, number> = {
@@ -92,7 +94,16 @@ export function buildWebhookPayload(
   };
 }
 
+/** The webhook is awaited as before; the email is scheduled for after the response. */
 export async function notifyAlert(
+  alert: AlertItem,
+  event: SecurityEvent | null,
+): Promise<void> {
+  scheduleAlertEmail(alert, event);
+  await deliverWebhook(alert, event);
+}
+
+async function deliverWebhook(
   alert: AlertItem,
   event: SecurityEvent | null,
 ): Promise<void> {

@@ -8,36 +8,14 @@ import {
 import { buildWebhookPayload } from "@/lib/server/notify";
 import { checkRateLimit } from "@/lib/server/quotaGuard";
 import { requireRoleWithUser, roleGateStatus } from "@/lib/server/roles";
+import { sampleAlert } from "@/lib/server/sampleAlert";
 import { UnsafeUrlError } from "@/lib/server/urlSafety";
-import type { AlertItem, SecurityEvent } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 function samplePayload(): Record<string, unknown> {
-  const now = Date.now();
-  const alert: AlertItem = {
-    id: "test-alert",
-    title: "Test alert from Bulletproof Sentinel",
-    severity: "high",
-    source: "system",
-    createdAt: now,
-    acknowledged: false,
-    eventId: "test-event",
-    status: "open",
-  };
-  const event: SecurityEvent = {
-    id: "test-event",
-    type: "system",
-    severity: "high",
-    ip: "203.0.113.10",
-    userAgent: "Sentinel integrations test",
-    route: "/dashboard/integrations",
-    message: "This is a test delivery. Nothing happened.",
-    metadata: { test: true },
-    createdAt: now,
-    ownerUid: null,
-  };
+  const { alert, event } = sampleAlert();
   return { ...buildWebhookPayload(alert, event), test: true };
 }
 

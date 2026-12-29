@@ -89,6 +89,7 @@ The platform currently includes:
 * An alert center where high and critical events can be reviewed, assigned, annotated and acknowledged, with related events from the same address.
 * A website scanner that checks security headers, cookies, CORS, TLS certificate expiry and exposed files, with ownership verification before any active probing and a daily scheduled run.
 * Optional webhook notifications (Slack, Discord, Teams or any JSON endpoint) for new high and critical alerts.
+* Optional alert email through Resend: one message per alert, with links to the alert and to the attacker, capped at 60 an hour.
 * AI assisted analysis that helps explain incidents and recommend next steps.
 * A live operations console for real time monitoring.
 * Security headers and a nonce based Content Security Policy on every app page.
@@ -154,6 +155,8 @@ A daily cron (see `vercel.json`) calls `/api/cron/scans` with `Authorization: Be
 ## Alert notifications
 
 Set `ALERT_WEBHOOK_URL` to a Slack, Discord, Teams or generic JSON webhook and every new alert at or above `ALERT_WEBHOOK_MIN_SEVERITY` (default `high`) is posted there, with a link back to the dashboard when `SENTINEL_PUBLIC_URL` is set. Brute force and flood detections raise their own alert and go through the same webhook, one alert per address instead of one per attempt.
+
+Alert email works from the same hook. Set `RESEND_API_KEY` (and `ALERT_EMAIL_FROM`, a sender on a domain verified in Resend), then on the Integrations page add up to five recipients, pick the lowest severity (default low, so every alert) and turn email on. Each alert becomes one message with the severity, the address, what it touched and two links, open the alert and investigate the address. Delivery is capped at 60 emails an hour per server instance; past that, alerts are held and the first email of the next hour says how many. A mail failure is logged and never stops the alert from being recorded.
 
 Flood detection runs in the edge middleware, which reports to `/api/internal/flood` over a shared secret. Set `INTERNAL_SECRET` to that secret (it falls back to `CRON_SECRET` when empty) and `FLOOD_PER_IP_PER_MIN` to the number of requests one address may make in a minute before it counts as a flood (default 120). The flood counter identifies clients the same way as the rest of the app: on Vercel from the platform headers, elsewhere from `X-Forwarded-For` (then `X-Real-IP`) unless `TRUST_FORWARDED_FOR=false`.
 

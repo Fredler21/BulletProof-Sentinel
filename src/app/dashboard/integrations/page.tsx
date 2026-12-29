@@ -7,6 +7,7 @@ import {
 import { floodPerMinute, getDetectionSettings } from "@/lib/server/detectionSettings";
 import { requirePageRole } from "@/lib/server/pageGuards";
 import { DetectionsForm } from "@/app/dashboard/integrations/_components/DetectionsForm";
+import { EmailForm } from "@/app/dashboard/integrations/_components/EmailForm";
 import { IntegrationsForm } from "@/app/dashboard/integrations/_components/IntegrationsForm";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +28,13 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
         <h1 className="text-headline-md">Integrations</h1>
         <p className="mt-1 max-w-2xl text-sm text-sentinel-muted">
           Where alerts go when something fires. Slack and Discord incoming webhooks work as
-          they are; any endpoint that accepts JSON works too.
+          they are, any endpoint that accepts JSON works too, and email goes out through Resend.
         </p>
       </div>
 
       <section className="space-y-3">
         <h2 className="text-sm font-medium text-sentinel-fg">Deployment status</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {environment.map((s) => (
             <div key={s.key} className="surface p-4">
               <div className="flex items-center justify-between gap-2">
@@ -59,6 +60,17 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
       <section className="space-y-3">
         <h2 className="text-sm font-medium text-sentinel-fg">Alert webhook</h2>
         <IntegrationsForm initial={settings} />
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-medium text-sentinel-fg">Alert email</h2>
+          <p className="mt-1 text-xs text-sentinel-muted">
+            One email per alert, the moment it is raised, at most 60 an hour. Needs RESEND_API_KEY on
+            the server; the sender is ALERT_EMAIL_FROM.
+          </p>
+        </div>
+        <EmailForm initial={settings} keyPresent={environment.some((s) => s.key === "email" && s.on)} />
       </section>
     </div>
   );

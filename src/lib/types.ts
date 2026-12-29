@@ -339,6 +339,9 @@ export interface IntegrationSettings {
   webhookUrl: string | null;
   webhookEnabled: boolean;
   minSeverity: ThreatSeverity;
+  emailEnabled: boolean;
+  emailRecipients: string[];
+  emailMinSeverity: ThreatSeverity;
   updatedAt: number;
   updatedBy: string | null;
 }
