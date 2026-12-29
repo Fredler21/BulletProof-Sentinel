@@ -15,6 +15,10 @@ const DOC = "integrations";
 const CACHE_KEY = "settings:integrations";
 const CACHE_TTL_MS = 60_000;
 const MAX_URL_LENGTH = 500;
+const MAX_RECIPIENTS = 5;
+const MAX_ADDRESS_LENGTH = 254;
+// Local part, an at sign, then a host with at least one dot in it.
+const ADDRESS = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
 
 export const SEVERITIES: ReadonlyArray<ThreatSeverity> = ["low", "medium", "high", "critical"];
 
@@ -22,6 +26,9 @@ export const DEFAULT_INTEGRATION_SETTINGS: IntegrationSettings = {
   webhookUrl: null,
   webhookEnabled: false,
   minSeverity: "high",
+  emailEnabled: false,
+  emailRecipients: [],
+  emailMinSeverity: "low",
   updatedAt: 0,
   updatedBy: null,
 };
@@ -75,6 +82,60 @@ export function parseIntegrationInput(body: unknown): ParseResult<IntegrationInp
   return { ok: true, value: { webhookUrl, webhookEnabled, minSeverity } };
 }
 
+export interface EmailInput {
+  emailEnabled: boolean;
+  emailRecipients: string[];
+  emailMinSeverity: ThreatSeverity;
+}
+
+/**
+ * Accepts an array, or one string with commas, semicolons or new lines between
+ * addresses. Lower cases, trims and drops repeats. Up to five addresses.
+ */
+export function parseRecipients(value: unknown): ParseResult<string[]> {
+  const raw: unknown[] = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(/[,;\n]/)
+      : value === undefined || value === null
+        ? []
+        : [value];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") return { ok: false, error: "Each recipient must be text." };
+    const address = item.trim().toLowerCase();
+    if (!address) continue;
+    if (address.length > MAX_ADDRESS_LENGTH || !ADDRESS.test(address)) {
+      return { ok: false, error: `"${item.trim()}" does not look like an email address.` };
+    }
+    if (!out.includes(address)) out.push(address);
+  }
+  if (out.length > MAX_RECIPIENTS) {
+    return { ok: false, error: `Keep it to ${MAX_RECIPIENTS} addresses.` };
+  }
+  return { ok: true, value: out };
+}
+
+/** Shape checks for the email card. Turning it on needs at least one address. */
+export function parseEmailInput(body: unknown): ParseResult<EmailInput> {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const recipients = parseRecipients(b.emailRecipients);
+  if (!recipients.ok) return recipients;
+  const emailEnabled = b.emailEnabled === true || b.emailEnabled === "true";
+  if (emailEnabled && recipients.value.length === 0) {
+    return { ok: false, error: "Add at least one address before turning email on." };
+  }
+  const emailMinSeverity =
+    b.emailMinSeverity === undefined ? "low" : parseSeverity(b.emailMinSeverity);
+  if (!emailMinSeverity) {
+    return { ok: false, error: "Minimum severity must be low, medium, high or critical." };
+  }
+  return {
+    ok: true,
+    value: { emailEnabled, emailRecipients: recipients.value, emailMinSeverity },
+  };
+}
+
 /** Runs the SSRF guard and returns the normalized URL. Throws UnsafeUrlError. */
 export async function validateWebhookUrl(url: string): Promise<string> {
   const parsed = await assertPublicHttpUrl(url);
@@ -90,6 +151,11 @@ export async function getIntegrationSettings(): Promise<IntegrationSettings> {
       webhookUrl: typeof data.webhookUrl === "string" ? data.webhookUrl : null,
       webhookEnabled: data.webhookEnabled === true,
       minSeverity: parseSeverity(data.minSeverity) ?? "high",
+      emailEnabled: data.emailEnabled === true,
+      emailRecipients: Array.isArray(data.emailRecipients)
+        ? data.emailRecipients.filter((r): r is string => typeof r === "string")
+        : [],
+      emailMinSeverity: parseSeverity(data.emailMinSeverity) ?? "low",
       updatedAt: typeof data.updatedAt === "number" ? data.updatedAt : 0,
       updatedBy: typeof data.updatedBy === "string" ? data.updatedBy : null,
     };
@@ -101,10 +167,41 @@ export async function saveIntegrationSettings(
   updatedBy: string,
 ): Promise<IntegrationSettings> {
   const webhookUrl = input.webhookUrl ? await validateWebhookUrl(input.webhookUrl) : null;
+  return writeSettings(
+    {
+      webhookUrl,
+      webhookEnabled: input.webhookEnabled && !!webhookUrl,
+      minSeverity: input.minSeverity,
+    },
+    updatedBy,
+  );
+}
+
+/** The email card. The webhook fields already saved stay as they are. */
+export async function saveEmailSettings(
+  input: EmailInput,
+  updatedBy: string,
+): Promise<IntegrationSettings> {
+  return writeSettings(
+    {
+      emailEnabled: input.emailEnabled && input.emailRecipients.length > 0,
+      emailRecipients: input.emailRecipients,
+      emailMinSeverity: input.emailMinSeverity,
+    },
+    updatedBy,
+  );
+}
+
+/** Each card writes only its own fields over what is stored. */
+async function writeSettings(
+  patch: Partial<IntegrationSettings>,
+  updatedBy: string,
+): Promise<IntegrationSettings> {
+  invalidate(CACHE_KEY);
+  const current = await getIntegrationSettings();
   const settings: IntegrationSettings = {
-    webhookUrl,
-    webhookEnabled: input.webhookEnabled && !!webhookUrl,
-    minSeverity: input.minSeverity,
+    ...current,
+    ...patch,
     updatedAt: Date.now(),
     updatedBy,
   };
@@ -147,6 +244,14 @@ export function environmentStatus(): EnvironmentStatus[] {
       label: "Auto block",
       on: (process.env.AUTO_BLOCK_ENABLED ?? "").toLowerCase() === "true",
       detail: "Saved setting wins over AUTO_BLOCK_ENABLED when set",
+    },
+    {
+      key: "email",
+      label: "Alert email",
+      on: has("RESEND_API_KEY"),
+      detail: has("RESEND_API_KEY")
+        ? "Resend key present, email can send"
+        : "No RESEND_API_KEY, email stays off",
     },
     {
       key: "envWebhook",
